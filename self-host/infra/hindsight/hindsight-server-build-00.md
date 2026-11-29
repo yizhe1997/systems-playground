@@ -52,6 +52,8 @@ Both GGUF files are bartowski's. The two models together are 36.6 GiB against 23
 
 GeForce cards report peer-to-peer access between GPUs as unsupported (`CNS`). Fixed by building NVIDIA's open kernel modules with the P2P patch from the [aikitoria fork](https://github.com/aikitoria/open-gpu-kernel-modules), ported onto the exact installed driver.
 
+**Why it is there, and what it does for this build.** P2P lets the two GPUs exchange data directly instead of through system memory. It was set up first, before the serving software was chosen, because tensor-parallel engines (for example vLLM with `--tensor-parallel-size 2`) gain the most from it. The build then ended up on llama.cpp's layer split, which only passes a tiny activation between the cards, and the decision model runs on one card, so **no benefit from P2P has been measured for this build**, and the model servers probably do not use it at all (see the note under the benchmark below). Its only measured gain is the standalone benchmark. It is therefore optional here. It has a cost: the patched modules have to be rebuilt after every kernel update, and the driver and kernel packages are held back from updates. If tensor parallelism is not planned, the stock driver would do; the rollback is at the end of this section.
+
 - Stock source: NVIDIA's `open-gpu-kernel-modules` at tag 595.99.02, in `~/nv-59599`.
 - Patch: the core P2P commit from the fork's `595.71.05-p2p` branch (`git diff 51edebe 97fdda0`), saved as `~/p2p.patch`. It applied cleanly to 595.99.02. Left out: the fork's README and its experimental `cudaHostRegister` commit.
 - The patched modules go to `/lib/modules/$(uname -r)/updates/`, which overrides Ubuntu's prebuilt ones.
