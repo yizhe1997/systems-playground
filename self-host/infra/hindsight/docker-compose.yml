@@ -17,7 +17,10 @@ services:
   hindsight:
     # Pinned, and deliberately NOT watchtower-enabled: this holds the memory store, and a surprise
     # minor-version bump can migrate its schema. Bump the tag here on purpose, then redeploy.
-    image: ghcr.io/vectorize-io/hindsight:1.0.0
+    # 1.3.0 is needed for the decision model below (hs-decide-1-flash). Starting 1.3.0 on a volume that
+    # holds 1.0.0 data migrates the schema in place, which was never tried here: start from a fresh
+    # volume, or back the old one up first. The local-model setup below was tested on a fresh database.
+    image: ghcr.io/vectorize-io/hindsight:1.3.0
     shm_size: 1g
     depends_on:
       db:
@@ -41,14 +44,48 @@ services:
       # The Control Plane UI proxies to the API from inside this container; without a key it gets
       # 401 on every call once the tenant extension is on. Same key, loopback-only UI.
       - HINDSIGHT_CP_DATAPLANE_API_KEY=${HINDSIGHT_TENANT_API_KEY}
-      # LLM used for fact extraction (retain) and reflect. Any OpenAI-compatible endpoint works.
-      - HINDSIGHT_API_LLM_PROVIDER=${HINDSIGHT_LLM_PROVIDER:-openai}
-      - HINDSIGHT_API_LLM_BASE_URL=${HINDSIGHT_LLM_BASE_URL:-https://openrouter.ai/api/v1}
-      - HINDSIGHT_API_LLM_MODEL=${HINDSIGHT_LLM_MODEL:-deepseek/deepseek-v4-flash-0731}
+      # --- Models. Everything below comes from Infisical (or .env), nothing about a provider, URL, model
+      # or key is fixed in this file. The values for the local-model setup (three servers on the AI
+      # server, reached over the LAN) are in hindsight-server-build-00.md.
+      #
+      # Main LLM: retain, reflect and page refresh. All required.
+      - HINDSIGHT_API_LLM_PROVIDER=${HINDSIGHT_LLM_PROVIDER:?HINDSIGHT_LLM_PROVIDER must be set}
+      - HINDSIGHT_API_LLM_BASE_URL=${HINDSIGHT_LLM_BASE_URL:?HINDSIGHT_LLM_BASE_URL must be set}
+      - HINDSIGHT_API_LLM_MODEL=${HINDSIGHT_LLM_MODEL:?HINDSIGHT_LLM_MODEL must be set}
       - HINDSIGHT_API_LLM_API_KEY=${HINDSIGHT_LLM_API_KEY:?HINDSIGHT_LLM_API_KEY must be set}
-      # Consolidation (merging new facts into observations) runs after every retain and was the biggest cost. It reads far
-      # more than it writes, so it gets the cheapest DeepSeek Flash by input price. Provider, base URL and key are inherited.
-      - HINDSIGHT_API_CONSOLIDATION_LLM_MODEL=${HINDSIGHT_CONSOLIDATION_LLM_MODEL:-deepseek/deepseek-v4-flash-0731}
+      # Extra JSON for every request. The local Qwen and Gemma models spend a whole token budget
+      # "thinking" and return no JSON unless it is {"chat_template_kwargs":{"enable_thinking":false}}.
+      # Use {} for a provider that needs nothing extra.
+      - HINDSIGHT_API_LLM_EXTRA_BODY=${HINDSIGHT_LLM_EXTRA_BODY:?HINDSIGHT_LLM_EXTRA_BODY must be set}
+      # Consolidation LLM. Its provider, URL and key are NOT inherited when it is a different server,
+      # so every one is set here. All required.
+      - HINDSIGHT_API_CONSOLIDATION_LLM_PROVIDER=${HINDSIGHT_CONSOLIDATION_LLM_PROVIDER:?HINDSIGHT_CONSOLIDATION_LLM_PROVIDER must be set}
+      - HINDSIGHT_API_CONSOLIDATION_LLM_BASE_URL=${HINDSIGHT_CONSOLIDATION_LLM_BASE_URL:?HINDSIGHT_CONSOLIDATION_LLM_BASE_URL must be set}
+      - HINDSIGHT_API_CONSOLIDATION_LLM_MODEL=${HINDSIGHT_CONSOLIDATION_LLM_MODEL:?HINDSIGHT_CONSOLIDATION_LLM_MODEL must be set}
+      - HINDSIGHT_API_CONSOLIDATION_LLM_API_KEY=${HINDSIGHT_CONSOLIDATION_LLM_API_KEY:?HINDSIGHT_CONSOLIDATION_LLM_API_KEY must be set}
+      - HINDSIGHT_API_CONSOLIDATION_LLM_EXTRA_BODY=${HINDSIGHT_CONSOLIDATION_LLM_EXTRA_BODY:?HINDSIGHT_CONSOLIDATION_LLM_EXTRA_BODY must be set}
+      # Decision model (needs Hindsight 1.3.0+): OPTIONAL. Triages each consolidation batch and filters
+      # reflect evidence; if it fails, Hindsight retries and sends that fact to the consolidation LLM.
+      # These four are passed through under Hindsight's own names: set all four to turn it on, leave
+      # them unset to turn it off (an unset variable is not passed to the container at all).
+      - HINDSIGHT_API_DECISION_MODEL_PROVIDER
+      - HINDSIGHT_API_DECISION_MODEL_BASE_URL
+      - HINDSIGHT_API_DECISION_MODEL_MODEL
+      - HINDSIGHT_API_DECISION_MODEL_API_KEY
+      # Limits for slow local models: each llama-server has one slot, so keep concurrency low.
+      - HINDSIGHT_API_LLM_MAX_CONCURRENT=2
+      - HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT=1
+      - HINDSIGHT_API_CONSOLIDATION_LLM_MAX_CONCURRENT=1
+      - HINDSIGHT_API_LLM_TIMEOUT=600
+      - HINDSIGHT_API_REFLECT_LLM_TIMEOUT=300
+      # Must stay above the retain chunk size and fit the model's 32768-token context with the prompt.
+      - HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS=16000
+      # Default is 8 facts per consolidation call; 2 suits small local models.
+      - HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE=2
+      # Embeddings and reranker are deliberately NOT set here: this service already holds vectors made by
+      # the current embedder, and changing it needs `hindsight-admin reembed` first. The throwaway test
+      # stack used HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL=hindsight-ai/hs-embed-1 and
+      # HINDSIGHT_API_RERANKER_LOCAL_MODEL=hindsight-ai/hs-rerank-1 on a fresh database.
     restart: unless-stopped
     labels:
       # Picked up automatically by self-host/infra/scripts/cloudflared-sync.sh. Nothing is published

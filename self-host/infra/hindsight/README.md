@@ -12,9 +12,7 @@ Platform-wide infrastructure service — shared across everything on the host, n
 | `db` | `pgvector/pgvector:pg16` | Hindsight's store. Named volume `postgres_data`. |
 | `ui-route` | `alpine` | Does nothing but carry the tunnel labels for the Control Plane UI (the sync reads one hostname per container). No network, read-only, no capabilities. |
 
-An LLM extracts facts on every `retain`, so a model key is needed (default: OpenRouter, DeepSeek model). Embeddings run locally inside the image.
-
-Consolidation, the background job that merges new facts into observations after each retain, uses its own cheaper model (`HINDSIGHT_CONSOLIDATION_LLM_MODEL`, default `deepseek/deepseek-v4-flash-0731`), because it reads far more than it writes and was the largest cost. It shares the provider and key with extraction. Check an observation or two after changing it, since a weak model can merge unrelated facts.
+The language models are not in this stack: they run on a separate GPU machine on the LAN (ports `8001` to `8003`), each behind its own key. They run as systemd services on that machine and start at boot, so they should be up before this service starts. See [Hindsight server build 00](hindsight-server-build-00.md). Embeddings run locally inside the image.
 
 ## Deploy
 
@@ -22,11 +20,14 @@ Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/i
 
 - `HINDSIGHT_POSTGRES_PASSWORD`
 - `HINDSIGHT_TENANT_API_KEY` — the bearer key clients send. Generate with `openssl rand -hex 32`.
-- `HINDSIGHT_LLM_API_KEY` — a dedicated key with a spend limit; do not reuse dsh's.
+- `HINDSIGHT_LLM_API_KEY` — the key of the main LLM server.
+- `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the key of the consolidation LLM server.
+
+The model settings are required Infisical values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The values for this setup are in [Hindsight server build 00](hindsight-server-build-00.md#hindsight-settings).
 
 Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOMAIN` is optional (default `memory`).
 
-**Boot.** `wsl-startup.sh` runs a bare `docker compose up -d` here with no secrets. The three secrets carry `:?` guards, so that run fails closed instead of recreating the container with empty keys, and `restart: unless-stopped` brings the existing containers back. Manual runs on the host need the same environment: use the workflow, or `infisical run -- docker compose up -d`.
+**Boot.** `wsl-startup.sh` runs a bare `docker compose up -d` here with no secrets. The required values carry `:?` guards, so that run fails closed instead of recreating the container with empty keys, and `restart: unless-stopped` brings the existing containers back. Manual runs on the host need the same environment: use the workflow, or `infisical run -- docker compose up -d`.
 
 **Version bumps are manual.** The image tag is pinned and the service is not watchtower-enabled, because an unattended upgrade can migrate the memory schema. Change the tag in `docker-compose.yml` and redeploy.
 
@@ -97,4 +98,4 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer <key>" \
 ## Not covered yet
 
 - **Backups.** `wsl-backup.sh` snapshots this volume live; it is not on that script's explicit Postgres quiesce list, so a snapshot taken mid-write may not restore cleanly. Add `hindsight` to that list before relying on it.
-- **Retention quality.** Whether DeepSeek via OpenRouter extracts memories well enough is untested; swap the model with `HINDSIGHT_LLM_*` and compare.
+- **Existing 1.0.0 data.** 1.3.0 was tested on a fresh database only. Starting it on a volume that holds 1.0.0 data migrates the schema in place, which was never tried: start from a fresh volume, or back the old one up first.
