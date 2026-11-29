@@ -14,6 +14,7 @@ This is how I'm building my Hindsight server: Hindsight and its database on an U
 - [Hindsight settings](#hindsight-settings)
 - [Connecting a client](#connecting-a-client)
 - [Measured](#measured)
+- [Possible improvements](#possible-improvements)
 - [Not done yet](#not-done-yet)
 
 ![Hindsight server build 00](hindsight-server-build-00.svg)
@@ -37,11 +38,15 @@ All three come from Hindsight's own [leaderboard](https://benchmarks.hindsight.v
 
 | Job | Model | Port | Where it sits |
 |---|---|---|---|
-| Retain, reflect, page refresh | Qwen3.6-35B-A3B Q4_K_M (21 GB) | 8001 | About 3.1 GiB over both GPUs; the expert weights stay in system RAM |
-| Consolidation | Gemma 4 26B-A4B Q4_K_M (16 GB) | 8002 | About 17.6 GiB split 53/47 over both GPUs, 16k context |
-| Triage in consolidation and reflect | hs-decide-1-flash (0.9B, bf16) | 8003 | GPU1 only |
+| Retain, reflect, page refresh | Qwen3.6-35B-A3B Q4_K_M (21 GB) | 8001 | About 3.0 GiB of VRAM over both GPUs; the expert weights (about 20 GiB) stay in system RAM |
+| Consolidation | Gemma 4 26B-A4B Q4_K_M (16 GB) | 8002 | About 17.2 GiB of VRAM split 53/47 over both GPUs, 16k context; about 1.5 GiB of RAM |
+| Triage in consolidation and reflect | hs-decide-1-flash (0.9B, bf16) | 8003 | About 2 GiB of VRAM, GPU1 only |
+
+VRAM is the memory on the two GPUs (12 GB each); RAM is the server's 64 GB of main memory. The same numbers are on the boxes in the diagram above.
 
 Both GGUF files are bartowski's. The two models together are 36.6 GiB against 23.3 GiB of VRAM, which is why Qwen's experts live in RAM: prompt reading drops about 8x with experts in RAM, but generation holds up (30 tokens/s), and consolidation reads the big prompts, so Gemma gets the VRAM.
+
+**Why Qwen is on both GPUs when its GPU part would fit on one.** llama.cpp splits a model by whole layers across every visible GPU, in proportion to the free VRAM at the moment it loads. Each layer's attention, norms, shared experts and KV cache follow that layer onto its GPU. `--n-cpu-moe` only moves the routed-expert tensors to RAM; it does not change which GPU a layer belongs to, so Qwen's roughly 3 GiB still ends up spread over both cards. The Qwen service has no `-ts`, so its split follows whatever is free when it loads: it is stable at boot (Qwen starts first), but would come out differently if Qwen were restarted alone while Gemma is loaded. The cost of using both cards is one extra CUDA context on the second one (an estimated 0.2 to 0.5 GiB). Speed is not affected, since Qwen's decoding is limited by RAM bandwidth (about 30 tokens/s), not by where its layers sit. This comes from reading llama.cpp's source at the installed build; the sizes are estimates. See [Possible improvements](#possible-improvements).
 
 ## Driver and P2P
 
@@ -65,6 +70,8 @@ Measured with `p2pBandwidthLatencyTest` (cuda-samples v12.4.1):
 | One direction | 5.96 GB/s | 10.27 GB/s |
 | Both directions | 8.82 GB/s | 19.33 GB/s |
 | GPU to GPU latency | 12.45 us | 0.97 us |
+
+These are benchmark numbers. llama.cpp itself only uses peer access when `GGML_CUDA_P2P` is set in its environment, and none of the three services sets it, so the model servers probably do not use the patched P2P at all (read from llama.cpp's source, not tested; its docs also warn that peer access can be unstable with the IOMMU on, as it is here). With the default layer split only a tiny activation crosses between the cards, so little is lost.
 
 After a kernel update the modules must be rebuilt, otherwise P2P goes back to `CNS`:
 
@@ -298,6 +305,23 @@ With Qwen's experts in RAM, Qwen generates about 30 t/s, and running both models
 `flash-linear-attention` took a GPU call from 1.3 to 1.6 s down to about 0.75 s. Through MCP (retain, recall, reflect from Claude Code against a fresh bank) every answer was right, including a fact that had changed; recall took about 1.2 s and reflect 44 s.
 
 **Quality did not clearly change.** With the decision model on the CPU, off, and on the GPU, the same problems remained: stale headlines (an observation still led with "uses DuckDB" after the move to Postgres), a few unrelated facts glued together, and some facts saying "the user" instead of the person's name. No benefit from the decision model is established on these notes; Hindsight's leaderboard reports a gain (66% to 82% on consolidation) that a ten-note test neither confirms nor refutes.
+
+## Possible improvements
+
+**Pin Qwen to one GPU.** Qwen's GPU part (about 3 GiB) fits on a single card. Pinning it would save one CUDA context (an estimated 0.2 to 0.5 GiB) and make its placement independent of start order. It would not change speed. The memory has to be rebalanced, because Gemma's split is fixed: Qwen goes to GPU1, together with the decision model (the only consumer that grows at run time), and Gemma's `-ts` moves from `53,47` to about `62,38`. That should leave roughly 450 MiB free on GPU0 and 700 MiB on GPU1, instead of 587 and 235. All of these sizes are estimates until measured. One change at a time:
+
+1. Stop the decision model, then add a drop-in for Qwen with `sudo systemctl edit hindsight-qwen`:
+
+   ```ini
+   [Service]
+   Environment=CUDA_DEVICE_ORDER=PCI_BUS_ID
+   Environment=CUDA_VISIBLE_DEVICES=1
+   ```
+
+2. Restart Qwen and read its memory with `nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv`. Continue only if it is at least 150 MiB below 3,096 MiB.
+3. Change Gemma's `-ts` to about `62,38` and restart it, start the decision model, then repeat the ten-note load while sampling `nvidia-smi`. Keep the change only if GPU1's lowest free memory is clearly above 235 MiB.
+
+To roll back: `sudo systemctl revert hindsight-qwen`, restore Gemma's `-ts 53,47`, and restart both.
 
 ## Not done yet
 
