@@ -319,7 +319,7 @@ With Qwen's experts in RAM, Qwen generates about 30 t/s, and running both models
 
 ## Possible improvements
 
-**Pin Qwen to one GPU.** Qwen's GPU part (about 3 GiB) fits on a single card. Pinning it would save one CUDA context (an estimated 0.2 to 0.5 GiB) and make its placement independent of start order. It would not change speed. The memory has to be rebalanced, because Gemma's split is fixed: Qwen goes to GPU1, together with the decision model (the only consumer that grows at run time), and Gemma's `-ts` moves from `53,47` to about `62,38`. That should leave roughly 450 MiB free on GPU0 and 700 MiB on GPU1, instead of 587 and 235. All of these sizes are estimates until measured. One change at a time:
+**Pin Qwen to one GPU** (done, with measured results, in [build 01](hindsight-server-build-01.md)). Qwen's GPU part (about 3 GiB) fits on a single card. Pinning it would save one CUDA context (an estimated 0.2 to 0.5 GiB) and make its placement independent of start order. It would not change speed. The memory has to be rebalanced, because Gemma's split is fixed: Qwen goes to GPU1, together with the decision model (the only consumer that grows at run time), and Gemma's `-ts` moves from `53,47` to about `62,38`. That should leave roughly 450 MiB free on GPU0 and 700 MiB on GPU1, instead of 587 and 235. All of these sizes are estimates until measured. One change at a time:
 
 1. Stop the decision model, then add a drop-in for Qwen with `sudo systemctl edit hindsight-qwen`:
 

@@ -12,7 +12,7 @@ Platform-wide infrastructure service — shared across everything on the host, n
 | `db` | `pgvector/pgvector:pg16` | Hindsight's store. Named volume `postgres_data`. |
 | `ui-route` | `alpine` | Does nothing but carry the tunnel labels for the Control Plane UI (the sync reads one hostname per container). No network, read-only, no capabilities. |
 
-The language models are not in this stack: they run on a separate GPU machine on the LAN (ports `8001` to `8003`), each behind its own key. They run as systemd services on that machine and start at boot, so they should be up before this service starts. See [Hindsight server build 00](hindsight-server-build-00.md). Embeddings run locally inside the image.
+The language models are not in this stack: they run on a separate GPU machine on the LAN (ports `8001` to `8003`), each behind its own key. They run as systemd services on that machine and start at boot, so they should be up before this service starts. The current build is [Hindsight server build 01](hindsight-server-build-01.md), which differs from [build 00](hindsight-server-build-00.md) only in where Qwen sits on the GPUs. Embeddings run locally inside the image.
 
 ## Deploy
 
