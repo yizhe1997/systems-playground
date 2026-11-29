@@ -54,6 +54,15 @@ GeForce cards report peer-to-peer access between GPUs as unsupported (`CNS`). Fi
 
 **Why it is there, and what it does for this build.** P2P lets the two GPUs exchange data directly instead of through system memory. It was set up first, before the serving software was chosen, because tensor-parallel engines (for example vLLM with `--tensor-parallel-size 2`) gain the most from it. The build then ended up on llama.cpp's layer split, which only passes a tiny activation between the cards, and the decision model runs on one card, so **no benefit from P2P has been measured for this build**, and the model servers probably do not use it at all (see the note under the benchmark below). Its only measured gain is the standalone benchmark. It is therefore optional here. It has a cost: the patched modules have to be rebuilt after every kernel update, and the driver and kernel packages are held back from updates. If tensor parallelism is not planned, the stock driver would do; the rollback is at the end of this section.
 
+In plain terms: llama.cpp's layer split is an assembly line, where one card does the first half of the layers and hands a small note to the other card for the rest, so the link between them hardly matters. Tensor parallelism has both cards working on every step and swapping results constantly, and that is where a fast direct link pays off.
+
+**Where P2P could help in a different build** (none of this is measured here):
+
+- A larger dense model served with vLLM tensor parallelism, with both cards busy at once instead of one idling while the other works. The gain would depend on the link, which is about 10 GB/s one way on these PCIe 3.0 slots, and vLLM needs extra VRAM that is tight on 12 GB cards.
+- llama.cpp's experimental `-sm tensor` mode, if it ever supports the models in use.
+- More GPUs added later, since the more cards there are, the more the link between them matters.
+- Fine-tuning or training across both cards.
+
 - Stock source: NVIDIA's `open-gpu-kernel-modules` at tag 595.99.02, in `~/nv-59599`.
 - Patch: the core P2P commit from the fork's `595.71.05-p2p` branch (`git diff 51edebe 97fdda0`), saved as `~/p2p.patch`. It applied cleanly to 595.99.02. Left out: the fork's README and its experimental `cudaHostRegister` commit.
 - The patched modules go to `/lib/modules/$(uname -r)/updates/`, which overrides Ubuntu's prebuilt ones.
