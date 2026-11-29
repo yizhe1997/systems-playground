@@ -1,0 +1,305 @@
+# Hindsight server build 00
+
+This is how I'm building my Hindsight server: Hindsight and its database on an Ubuntu server, the language models on a separate two-GPU machine. Written 2026-11-29; the numbers below were all measured on this build. Keys and addresses are placeholders (`<QWEN_KEY>`, `<AI_SERVER_HOST>`, ...): the real values live in Infisical and on the servers, never in this repo. The service's deploy variables and secrets are in the [service README](README.md).
+
+## Contents
+
+- [The AI server](#the-ai-server)
+- [The models](#the-models)
+- [Driver and P2P](#driver-and-p2p)
+- [llama.cpp](#llamacpp)
+- [The three servers](#the-three-servers)
+- [Firewall](#firewall)
+- [Memory budget](#memory-budget)
+- [Hindsight settings](#hindsight-settings)
+- [Connecting a client](#connecting-a-client)
+- [Measured](#measured)
+- [Not done yet](#not-done-yet)
+
+![Hindsight server build 00](hindsight-server-build-00.svg)
+
+## The AI server
+
+| Part | What |
+|---|---|
+| CPU | Intel Xeon E5-2698 v4, 20 cores / 40 threads, 40 PCIe 3.0 lanes |
+| Board | MACHINIST X99 MR9A PRO MAX |
+| RAM | 2 x 32 GB DDR4-2400, probably dual-channel |
+| GPUs | 2 x RTX 3060 12 GB, each on a PCIe 3.0 x16 slot wired to the CPU |
+| OS | Ubuntu 26.04, kernel 7.0.0-44 |
+| Network | Fixed address on the LAN (`<AI_SERVER_HOST>` in this document) |
+| Driver | NVIDIA 595.99.02, open kernel modules, patched for GPU-to-GPU access (P2P) |
+| Inference | llama.cpp build 12840 for Qwen and Gemma; `hindsight-decision` for the decision model |
+
+## The models
+
+All three come from Hindsight's own [leaderboard](https://benchmarks.hindsight.vectorize.io/leaderboards/all-operations); nothing outside it was considered.
+
+| Job | Model | Port | Where it sits |
+|---|---|---|---|
+| Retain, reflect, page refresh | Qwen3.6-35B-A3B Q4_K_M (21 GB) | 8001 | About 3.1 GiB over both GPUs; the expert weights stay in system RAM |
+| Consolidation | Gemma 4 26B-A4B Q4_K_M (16 GB) | 8002 | About 17.6 GiB split 53/47 over both GPUs, 16k context |
+| Triage in consolidation and reflect | hs-decide-1-flash (0.9B, bf16) | 8003 | GPU1 only |
+
+Both GGUF files are bartowski's. The two models together are 36.6 GiB against 23.3 GiB of VRAM, which is why Qwen's experts live in RAM: prompt reading drops about 8x with experts in RAM, but generation holds up (30 tokens/s), and consolidation reads the big prompts, so Gemma gets the VRAM.
+
+## Driver and P2P
+
+GeForce cards report peer-to-peer access between GPUs as unsupported (`CNS`). Fixed by building NVIDIA's open kernel modules with the P2P patch from the [aikitoria fork](https://github.com/aikitoria/open-gpu-kernel-modules), ported onto the exact installed driver.
+
+- Stock source: NVIDIA's `open-gpu-kernel-modules` at tag 595.99.02, in `~/nv-59599`.
+- Patch: the core P2P commit from the fork's `595.71.05-p2p` branch (`git diff 51edebe 97fdda0`), saved as `~/p2p.patch`. It applied cleanly to 595.99.02. Left out: the fork's README and its experimental `cudaHostRegister` commit.
+- The patched modules go to `/lib/modules/$(uname -r)/updates/`, which overrides Ubuntu's prebuilt ones.
+- Kernel command line: `intel_iommu=on iommu=pt`. Resizable BAR is on (BAR1 is 16 GiB per card, Above 4G Decoding enabled).
+- The driver and kernel packages are on `apt-mark hold` so the patch keeps matching.
+
+```bash
+modinfo -n nvidia                   # a path under .../updates/
+nvidia-smi topo -p2p r              # OK between GPU0 and GPU1
+```
+
+Measured with `p2pBandwidthLatencyTest` (cuda-samples v12.4.1):
+
+| | P2P off | P2P on |
+|---|---|---|
+| One direction | 5.96 GB/s | 10.27 GB/s |
+| Both directions | 8.82 GB/s | 19.33 GB/s |
+| GPU to GPU latency | 12.45 us | 0.97 us |
+
+After a kernel update the modules must be rebuilt, otherwise P2P goes back to `CNS`:
+
+```bash
+sudo apt install linux-headers-$(uname -r)
+cd ~/nv-59599
+make clean && make modules -j$(nproc)
+sudo make modules_install INSTALL_MOD_DIR=updates
+sudo depmod -a && sudo update-initramfs -u
+sudo reboot
+```
+
+To go back to the stock modules, delete what `modinfo -n nvidia` pointed to under `updates/`, run `sudo depmod -a && sudo update-initramfs -u` and reboot. If the driver version changes, apply the same patch to NVIDIA's matching tag; it may not apply cleanly.
+
+## llama.cpp
+
+Built from source (build 12840, commit `115deee8e`) with CUDA for architecture 86 (the RTX 3060). The CUDA 12.4 compiler from Ubuntu's `nvidia-cuda-toolkit` can reject the default gcc 15, so `g++-13` is used as the CUDA host compiler. The exact `cmake` line was not recorded; those three settings are what mattered.
+
+## The three servers
+
+Each server is a systemd service on the AI server, enabled at boot and running as the normal user. They start in order: Qwen, then Gemma once Qwen's `/health` answers, then the decision model once Gemma's does. The order matters because GPU1 has only about 235 MiB of slack once all three are loaded. Each service restarts itself if it fails. After a reboot (checked 2026-11-30) all three came up on their own and the firewall stayed on. Hindsight, on the other machine, tests each model when it starts, so these services need to be up first.
+
+### Keys
+
+Each server has its own key, kept in a file only the service user can read:
+
+```bash
+install -d -m 700 ~/.config/hindsight
+for n in qwen gemma decision; do (umask 077; openssl rand -hex 32 > ~/.config/hindsight/$n.key); done
+```
+
+The same values go into Infisical (see [Hindsight settings](#hindsight-settings)). llama-server reads its key from the file (`--api-key-file`), so it never appears in the process list. The decision server is started with `--api-key`, so its service reads the file inside a small shell wrapper, and that key is visible in the process list to anyone logged in to the machine.
+
+### The service files
+
+**Qwen3.6 on port 8001** (`/etc/systemd/system/hindsight-qwen.service`): the experts stay in RAM, the rest goes to the GPUs.
+
+```ini
+[Unit]
+Description=Hindsight main LLM: Qwen3.6-35B-A3B (llama.cpp, port 8001)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=yizhe
+ExecStart=/home/yizhe/llama.cpp/build/bin/llama-server \
+  -m /home/yizhe/models/qwen3.6-35b-a3b/Qwen_Qwen3.6-35B-A3B-Q4_K_M.gguf \
+  --host 0.0.0.0 --port 8001 -ngl 99 --n-cpu-moe 40 -fit off \
+  -c 32768 -t 20 -np 1 --alias qwen3.6-35b-a3b \
+  --api-key-file /home/yizhe/.config/hindsight/qwen.key
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**Gemma 4 on port 8002** (`hindsight-gemma.service`): all in VRAM, split 53/47 across the two cards, 16k context. It waits for Qwen.
+
+```ini
+[Unit]
+Description=Hindsight consolidation LLM: Gemma 4 26B-A4B (llama.cpp, port 8002)
+After=network-online.target hindsight-qwen.service
+Wants=network-online.target hindsight-qwen.service
+
+[Service]
+User=yizhe
+TimeoutStartSec=900
+ExecStartPre=/bin/sh -c 'until curl -sf http://127.0.0.1:8001/health >/dev/null; do sleep 5; done'
+ExecStart=/home/yizhe/llama.cpp/build/bin/llama-server \
+  -m /home/yizhe/models/gemma-4-26b-a4b/google_gemma-4-26B-A4B-it-Q4_K_M.gguf \
+  --host 0.0.0.0 --port 8002 -ngl 99 -fit off \
+  -c 16384 -np 1 -ts 53,47 --alias gemma-4-26b-a4b \
+  --api-key-file /home/yizhe/.config/hindsight/gemma.key
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**Decision model on port 8003** (`hindsight-decision.service`): GPU1 only, in its own Python environment. It waits for Gemma. The environment, with Triton's compiler dependency, is set up once:
+
+```bash
+python3 -m venv ~/venvs/decide-gpu && source ~/venvs/decide-gpu/bin/activate
+# install torch from the CUDA 13.2 index of download.pytorch.org first, then:
+pip install hindsight-decision flash-linear-attention
+sudo apt install python3.14-dev      # Triton compiles a small helper and needs Python.h
+```
+
+```ini
+[Unit]
+Description=Hindsight decision model: hs-decide-1-flash (port 8003, GPU1)
+After=network-online.target hindsight-gemma.service
+Wants=network-online.target hindsight-gemma.service
+
+[Service]
+User=yizhe
+TimeoutStartSec=900
+Environment=PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+Environment=CUDA_DEVICE_ORDER=PCI_BUS_ID
+Environment=CUDA_VISIBLE_DEVICES=1
+ExecStartPre=/bin/sh -c 'until curl -sf http://127.0.0.1:8002/health >/dev/null; do sleep 5; done'
+ExecStart=/bin/sh -c 'exec /home/yizhe/venvs/decide-gpu/bin/hindsight-decision serve /home/yizhe/models/hs-decide-1-flash --engine transformers --host 0.0.0.0 --port 8003 --max-request-tokens 12000 --api-key "$$(cat /home/yizhe/.config/hindsight/decision.key)"'
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Enable and check:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now hindsight-qwen hindsight-gemma hindsight-decision
+systemctl is-active hindsight-qwen hindsight-gemma hindsight-decision
+```
+
+Logs are in `journalctl -u hindsight-gemma -f` (and likewise for the others). To restart all three in order:
+
+```bash
+sudo systemctl stop hindsight-decision hindsight-gemma hindsight-qwen
+sudo systemctl start hindsight-qwen hindsight-gemma hindsight-decision
+```
+
+| Flag | What it does here |
+|---|---|
+| `-ngl 99` | Put every layer on the GPUs |
+| `--n-cpu-moe 40` | Keep the expert weights of all 40 layers in system RAM (Qwen only) |
+| `-fit off` | Turn off llama.cpp's automatic memory fitting, so the placement is exactly what is requested |
+| `-c` | Context size. Gemma was cut from 32768 to 16384 to free VRAM for the decision model |
+| `-np 1` | One request at a time |
+| `-t 20` | 20 CPU threads, for the experts that run on the CPU |
+| `-ts 53,47` | Split Gemma's layers 53/47 between GPU0 and GPU1 |
+| `--alias`, `--api-key-file` | The model name Hindsight asks for, and the file holding the key it must send |
+
+`CUDA_VISIBLE_DEVICES=1` with `CUDA_DEVICE_ORDER=PCI_BUS_ID` is the only way to choose the GPU for the decision model; the server has no flag for it. Without `python3.14-dev` it prints `Python.h: No such file or directory` and the speed-up library is not actually used. The first request after a restart took about 55 seconds the one time it was measured, while Triton compiled its kernels. `--max-request-tokens 12000` is above the largest request seen (about 8,300 tokens); a larger one is refused and Hindsight sends that fact to the consolidation model instead.
+
+Both llama.cpp models "think" by default and use a whole token budget before answering, so Hindsight is told to switch thinking off through an extra request body (see [Hindsight settings](#hindsight-settings)).
+
+## Firewall
+
+`ufw` allows SSH and the three model ports from the LAN only. The SSH rule goes in before the firewall is switched on:
+
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow from <LAN_SUBNET> to any port 22 proto tcp
+sudo ufw allow from <LAN_SUBNET> to any port 8001:8003 proto tcp
+sudo ufw enable
+sudo ufw status numbered
+```
+
+## Memory budget
+
+Each 3060 shows about 11,913 MiB usable, not 12,288, because the driver keeps about 375 MiB.
+
+| Process | GPU0 | GPU1 |
+|---|---|---|
+| Gemma (`-c 16384 -ts 53,47`) | 9,758 MiB | 7,848 MiB |
+| Qwen (attention and the rest, experts in RAM) | 1,436 MiB | 1,660 MiB |
+| Decision model | none | the remainder |
+| Free under full load | about 662 MiB | about 235 MiB |
+
+Qwen also holds about 20 GiB of system RAM for its experts (memory-mapped), and Gemma about 1.5 GiB. GPU1's margin is thin: it held through a full ten-note run with no out-of-memory error, but a longer prompt has no slack.
+
+```bash
+curl http://<AI_SERVER_HOST>:8001/health          # {"status":"ok"}, no key needed
+curl http://<AI_SERVER_HOST>:8001/v1/models       # shows the served model name
+```
+
+## Hindsight settings
+
+The values that point Hindsight at these three servers. They are Infisical values (or `.env` for a local run); the [compose file](docker-compose.yml) fixes none of them. `<AI_SERVER_HOST>` is the AI server's address, and each key is the one that server was started with.
+
+| Variable | Value |
+|---|---|
+| `HINDSIGHT_LLM_PROVIDER` | `openai` |
+| `HINDSIGHT_LLM_BASE_URL` | `http://<AI_SERVER_HOST>:8001/v1` |
+| `HINDSIGHT_LLM_MODEL` | `qwen3.6-35b-a3b` |
+| `HINDSIGHT_LLM_API_KEY` | `<QWEN_KEY>` |
+| `HINDSIGHT_LLM_EXTRA_BODY` | `{"chat_template_kwargs":{"enable_thinking":false}}` |
+| `HINDSIGHT_CONSOLIDATION_LLM_PROVIDER` | `openai` |
+| `HINDSIGHT_CONSOLIDATION_LLM_BASE_URL` | `http://<AI_SERVER_HOST>:8002/v1` |
+| `HINDSIGHT_CONSOLIDATION_LLM_MODEL` | `gemma-4-26b-a4b` |
+| `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` | `<GEMMA_KEY>` |
+| `HINDSIGHT_CONSOLIDATION_LLM_EXTRA_BODY` | `{"chat_template_kwargs":{"enable_thinking":false}}` |
+| `HINDSIGHT_API_DECISION_MODEL_PROVIDER` (optional) | `hindsight` |
+| `HINDSIGHT_API_DECISION_MODEL_BASE_URL` (optional) | `http://<AI_SERVER_HOST>:8003` |
+| `HINDSIGHT_API_DECISION_MODEL_MODEL` (optional) | `hs-decide-1-flash` |
+| `HINDSIGHT_API_DECISION_MODEL_API_KEY` (optional) | `<DECISION_KEY>` |
+
+The model names are the `--alias` values the servers were started with. The decision model is on only when all four of its variables are set. The concurrency limits (`HINDSIGHT_API_LLM_MAX_CONCURRENT` and friends) are tuning for these slow local models and stay in the compose file.
+
+## Connecting a client
+
+The MCP test used Hindsight's plain HTTP route, one bank per URL, against a throwaway stack (loopback only, no authentication). A project `.mcp.json` in the working folder, equivalent to `claude mcp add --transport http hindsight <url>`:
+
+```json
+{
+  "mcpServers": {
+    "hindsight": { "type": "http", "url": "http://localhost:8888/mcp/<bank>/" }
+  }
+}
+```
+
+Hindsight 1.3.0 offered 36 tools through it. For the real service, use its HTTPS address and bearer-key header from the [service README](README.md#connecting-a-client). The hooks-based Claude Code memory package described there was not part of this test.
+
+## Measured
+
+One run each, so read differences of a few percent as noise. Test data was ten dated notes about a made-up person.
+
+**Single stream, everything in VRAM** (`llama-bench`):
+
+| Model | Prompt, 4,096 tokens | Generate |
+|---|---:|---:|
+| Qwen3.6-35B-A3B | 3,719 t/s | 101 t/s |
+| Gemma 4 26B-A4B | 2,942 t/s | 84 t/s |
+
+With Qwen's experts in RAM, Qwen generates about 30 t/s, and running both models at once costs each about 10 to 15%.
+
+**The ten notes, with the decision model on the CPU, off, and on GPU1:**
+
+| | On CPU | Off | On GPU1 |
+|---|---|---|---|
+| Retain, 10 notes | 589 s | 642 s | 759 s |
+| Consolidation done, after start | 1,482 s | 705 s | 845 s (86 s after the last note) |
+| Time in the decision model | 881 s (about 24 s per call) | none | 67 s (about 1.45 s per call) |
+
+`flash-linear-attention` took a GPU call from 1.3 to 1.6 s down to about 0.75 s. Through MCP (retain, recall, reflect from Claude Code against a fresh bank) every answer was right, including a fact that had changed; recall took about 1.2 s and reflect 44 s.
+
+**Quality did not clearly change.** With the decision model on the CPU, off, and on the GPU, the same problems remained: stale headlines (an observation still led with "uses DuckDB" after the move to Postgres), a few unrelated facts glued together, and some facts saying "the user" instead of the person's name. No benefit from the decision model is established on these notes; Hindsight's leaderboard reports a gain (66% to 82% on consolidation) that a ten-note test neither confirms nor refutes.
+
+## Not done yet
+
+- The real deployment starts from a fresh database. Hindsight 1.3.0 started on a volume that holds 1.0.0 data would migrate it in place, which was never tried: this build was tested on a throwaway 1.3.0 database.
+- Thinking-on was only tried at a 6,000-token cap, never at Hindsight's real 16,000-token retain budget.
