@@ -44,7 +44,10 @@ All three come from Hindsight's own [leaderboard](https://benchmarks.hindsight.v
 
 VRAM is the memory on the two GPUs (12 GB each); RAM is the server's 64 GB of main memory. The same numbers are on the boxes in the diagram above.
 
-Both GGUF files are bartowski's.
+**What is running.** Nothing here is a custom build except the driver patch (see [Driver and P2P](#driver-and-p2p)).
+- **Qwen and Gemma** are the original Hugging Face models, [Qwen/Qwen3.6-35B-A3B](https://huggingface.co/Qwen/Qwen3.6-35B-A3B) and [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it), in the Q4_K_M files published by bartowski, a Hugging Face user who converts models to GGUF: [Qwen_Qwen3.6-35B-A3B-GGUF](https://huggingface.co/bartowski/Qwen_Qwen3.6-35B-A3B-GGUF) and [google_gemma-4-26B-A4B-it-GGUF](https://huggingface.co/bartowski/google_gemma-4-26B-A4B-it-GGUF). The files work out to about 5 bits per weight, roughly a third of the size of the originals, which usually costs a little quality.
+- **The engine for both** is stock [llama.cpp](https://github.com/ggml-org/llama.cpp), built from source at [commit `115deee8e`](https://github.com/ggml-org/llama.cpp/commit/115deee8e) (build 12840). No patches to it are recorded.
+- **The decision model** is Hindsight's own [hindsight-ai/hs-decide-1-flash](https://huggingface.co/hindsight-ai/hs-decide-1-flash), served by Hindsight's `hindsight-decision` tool with its `transformers` engine.
 
 **Why the VRAM goes to Gemma.** The two models together are 36.6 GiB against 23.3 GiB of VRAM (two cards at about 11.9 GiB usable each), so one of them had to keep most of its weights in RAM.
 
