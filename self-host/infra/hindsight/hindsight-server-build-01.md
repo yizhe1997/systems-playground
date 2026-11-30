@@ -58,7 +58,7 @@ Two edits on the AI server, then a restart in order. Stop the decision model fir
    nvidia-smi --query-gpu=index,memory.used,memory.free --format=csv
    ```
 
-Both changes are saved on disk, so they survive a reboot. The other service files are exactly as in build 00.
+Both changes are saved on disk and survive a reboot. Checked on 2026-11-30: all three services came up on their own, Qwen sat only on GPU1 at 2,826 MiB, Gemma at 11,378 and 6,228 MiB, and the free memory before any request was 514 MiB on GPU0 and 1,279 MiB on GPU1. The other service files are exactly as in build 00.
 
 ## Memory budget
 
