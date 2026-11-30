@@ -68,10 +68,14 @@ Every request has two phases. Reading the prompt takes in many tokens at once an
 
 With all experts in RAM, Qwen's prompt reading is about 8x slower and its generation about 3x slower. Gemma loses about 7x and 3x. Two placements were compared on paper, using the leaderboard's tokens per case and these speeds:
 
-| Placement | Retain, per case | Consolidation, per case |
-|---|---|---|
-| Gemma fully in VRAM, Qwen's experts all in RAM (**the one built**) | about 3 min | about 1 min |
-| Qwen with 10 layers of experts in RAM, Gemma's experts all in RAM | about 1.4 min | about 4.4 min |
+| Placement | Retain, per case | Consolidation, per case | Total per case |
+|---|---|---|---|
+| Gemma fully in VRAM, Qwen's experts all in RAM (**the one built**) | about 3 min | about 1 min | **about 4 min** |
+| Qwen with 10 layers of experts in RAM, Gemma's experts all in RAM | about 1.4 min | about 4.4 min | about 5.8 min |
+
+![Estimated minutes per case for the two placements](hindsight-server-build-00-placements.svg)
+
+The built placement makes retain slower on purpose. What decided it is that the two jobs add up to less time per case (about 4 min against about 5.8), because consolidation's prompts are the large ones and prompt reading is where RAM hurts most. This assumes one retain and one consolidation per case; a workload that retains much more than it consolidates could favour the other placement.
 
 These are rough estimates that ignore two models running at once. The reverse placement was never run in Hindsight, the middle placements were benchmarked but not compared, and the VRAM used at each setting was not measured. Only the built placement was tested end to end (see [Measured](#measured)). There is also little room to tune it: the three models use about 22.2 of the 23.3 GiB of VRAM, and one more layer of Qwen's experts in VRAM would cost roughly 0.5 GiB (about 20 GiB over 40 layers, an estimate).
 

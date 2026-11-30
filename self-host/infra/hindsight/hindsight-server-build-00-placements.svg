@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="256" viewBox="0 0 680 256" role="img" aria-labelledby="t d">
+  <title id="t">Estimated minutes per case for the two placements</title>
+  <desc id="d">The built placement takes about 3 minutes to retain plus 1 minute to consolidate, about 4 minutes in total. The reverse placement takes about 1.4 minutes to retain plus 4.4 minutes to consolidate, about 5.8 minutes in total.</desc>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #1f2328; }
+    .h { font-size: 14px; font-weight: 600; }
+    .s { font-size: 12px; fill: #57606a; }
+    .r { fill: #EEEDFE; stroke: #534AB7; stroke-width: 1; }
+    .c { fill: #E1F5EE; stroke: #0F6E56; stroke-width: 1; }
+    .rt { font-size: 12px; fill: #3C3489; }
+    .ct { font-size: 12px; fill: #085041; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e6edf3; }
+      .s { fill: #9da7b3; }
+      .r { fill: #3C3489; stroke: #AFA9EC; }
+      .c { fill: #085041; stroke: #5DCAA5; }
+      .rt { fill: #CECBF6; }
+      .ct { fill: #9FE1CB; }
+    }
+  </style>
+  <text class="h" x="40" y="72">Built</text>
+  <text class="s" x="40" y="92">about 4 min</text>
+  <rect class="r" x="150" y="56" width="240" height="40" rx="4"/>
+  <text class="rt" x="270" y="76" text-anchor="middle" dominant-baseline="central">Retain 3</text>
+  <rect class="c" x="390" y="56" width="80" height="40" rx="4"/>
+  <text class="ct" x="430" y="76" text-anchor="middle" dominant-baseline="central">Cons. 1</text>
+
+  <text class="h" x="40" y="142">Reversed</text>
+  <text class="s" x="40" y="162">about 5.8 min</text>
+  <rect class="r" x="150" y="126" width="112" height="40" rx="4"/>
+  <text class="rt" x="206" y="146" text-anchor="middle" dominant-baseline="central">Retain 1.4</text>
+  <rect class="c" x="262" y="126" width="352" height="40" rx="4"/>
+  <text class="ct" x="438" y="146" text-anchor="middle" dominant-baseline="central">Consolidation 4.4</text>
+
+  <rect class="r" x="150" y="198" width="14" height="14" rx="3"/>
+  <text class="s" x="172" y="206" dominant-baseline="central">Retain (Qwen)</text>
+  <rect class="c" x="290" y="198" width="14" height="14" rx="3"/>
+  <text class="s" x="312" y="206" dominant-baseline="central">Consolidation (Gemma)</text>
+  <text class="s" x="150" y="236">Minutes per benchmark case, estimated, not measured</text>
+</svg>
