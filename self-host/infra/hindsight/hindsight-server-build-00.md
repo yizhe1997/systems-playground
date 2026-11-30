@@ -38,8 +38,8 @@ All three come from Hindsight's own [leaderboard](https://benchmarks.hindsight.v
 
 | Job | Model | Port | Where it sits |
 |---|---|---|---|
-| Retain, reflect, page refresh | Qwen3.6-35B-A3B Q4_K_M (21 GB) | 8001 | About 3.0 GiB of VRAM over both GPUs; the expert weights (about 20 GiB) stay in system RAM |
-| Consolidation | Gemma 4 26B-A4B Q4_K_M (16 GB) | 8002 | About 17.2 GiB of VRAM split 53/47 over both GPUs, 16k context; about 1.5 GiB of RAM |
+| Retain, reflect, page refresh | Qwen3.6-35B-A3B Q4_K_M (20.8 GiB) | 8001 | About 3.0 GiB of VRAM over both GPUs; the expert weights (about 20 GiB) stay in system RAM |
+| Consolidation | Gemma 4 26B-A4B Q4_K_M (15.9 GiB) | 8002 | About 17.2 GiB of VRAM split 53/47 over both GPUs, 16k context; about 1.5 GiB of RAM |
 | Triage in consolidation and reflect | hs-decide-1-flash (0.9B, bf16) | 8003 | About 2 GiB of VRAM, GPU1 only |
 
 VRAM is the memory on the two GPUs (12 GB each); RAM is the server's 64 GB of main memory. The same numbers are on the boxes in the diagram above.
@@ -50,13 +50,32 @@ Both GGUF files are bartowski's.
 
 | | Weights file | On the GPUs | In RAM |
 |---|---|---|---|
-| Qwen3.6-35B-A3B | 21 GB | about 3.0 GiB (attention, KV cache and the rest) | about 20 GiB (the experts) |
-| Gemma 4 26B-A4B | 16 GB | about 17.2 GiB (the whole model plus the 16k-token context) | about 1.5 GiB |
+| Qwen3.6-35B-A3B | 20.8 GiB | about 3.0 GiB (attention, KV cache and the rest) | about 20 GiB (the experts) |
+| Gemma 4 26B-A4B | 15.9 GiB | about 17.2 GiB (the whole model plus the 16k-token context) | about 1.5 GiB |
 | hs-decide-1-flash | 0.9B, bf16 | about 2 GiB | none |
 
 Every request has two phases. Reading the prompt takes in many tokens at once and is limited by arithmetic, where a GPU is far faster than a CPU. Writing the answer produces one token at a time and is limited by how fast the weights can be fetched from memory; [Sarathi-Serve](https://arxiv.org/abs/2403.02310) describes this split. Qwen's weights are mostly experts, and only about 3B of its 35B parameters are used per token, so fetching them from RAM is slow but workable: generation held at about 30 tokens/s. Reading the prompt is the part that suffers, dropping about 8x with the experts in RAM. Consolidation sends the big prompts, so Gemma is the model kept fully on the GPUs.
 
-**Reading the model names.** In `Qwen3.6-35B-A3B` and `Gemma 4 26B-A4B`, the first number is the total parameter count and sets the memory needed: roughly 0.6 GB per billion parameters at Q4_K_M (35B is 21 GB, 26B is 16 GB). The `A` number is the parameters used per token and sets the speed. The context (KV cache) and per-card overhead come on top of the file size.
+**What was measured.** `llama-bench` on each model with a growing number of layers' experts moved to RAM (`--n-cpu-moe`), layer split, `-ngl 99 -t 20`, a 512-token prompt and 128 generated tokens, one request at a time on an empty context. Gemma has about 30 layers, so its 30 and 40 rows are the same.
+
+| Experts in RAM | Qwen prompt / generation (tokens/s) | Gemma prompt / generation (tokens/s) |
+|---|---|---|
+| none (all in VRAM) | 2,280 / 101 | 2,165 / 84 |
+| 10 layers | 701 / 65 | 650 / 46 |
+| 20 layers | 457 / 51 | 432 / 33 |
+| 30 layers | 338 / 41 | 313 / 26 |
+| all | 272 / 30 | 312 / 26 |
+
+With all experts in RAM, Qwen's prompt reading is about 8x slower and its generation about 3x slower. Gemma loses about 7x and 3x. Two placements were compared on paper, using the leaderboard's tokens per case and these speeds:
+
+| Placement | Retain, per case | Consolidation, per case |
+|---|---|---|
+| Gemma fully in VRAM, Qwen's experts all in RAM (**the one built**) | about 3 min | about 1 min |
+| Qwen with 10 layers of experts in RAM, Gemma's experts all in RAM | about 1.4 min | about 4.4 min |
+
+These are rough estimates that ignore two models running at once. The reverse placement was never run in Hindsight, the middle placements were benchmarked but not compared, and the VRAM used at each setting was not measured. Only the built placement was tested end to end (see [Measured](#measured)). There is also little room to tune it: the three models use about 22.2 of the 23.3 GiB of VRAM, and one more layer of Qwen's experts in VRAM would cost roughly 0.5 GiB (about 20 GiB over 40 layers, an estimate).
+
+**Reading the model names.** In `Qwen3.6-35B-A3B` and `Gemma 4 26B-A4B`, the first number is the total parameter count and sets the memory needed: roughly 0.6 GiB per billion parameters at Q4_K_M (35B is 20.8 GiB, 26B is 15.9 GiB). The `A` number is the parameters used per token and sets the speed. The context (KV cache) and per-card overhead come on top of the file size.
 
 **Why Qwen is on both GPUs when its GPU part would fit on one.** llama.cpp splits a model by whole layers across every visible GPU, in proportion to the free VRAM at the moment it loads. Each layer's attention, norms, shared experts and KV cache follow that layer onto its GPU. `--n-cpu-moe` only moves the routed-expert tensors to RAM; it does not change which GPU a layer belongs to, so Qwen's roughly 3 GiB still ends up spread over both cards. The Qwen service has no `-ts`, so its split follows whatever is free when it loads: it is stable at boot (Qwen starts first), but would come out differently if Qwen were restarted alone while Gemma is loaded. The cost of using both cards is one extra CUDA context on the second one (an estimated 0.2 to 0.5 GiB). Speed is not affected, since Qwen's decoding is limited by RAM bandwidth (about 30 tokens/s), not by where its layers sit. This comes from reading llama.cpp's source at the installed build; the sizes are estimates. See [Possible improvements](#possible-improvements).
 
