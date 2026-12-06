@@ -7,6 +7,9 @@ services:
       - POSTGRES_DB=hindsight
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Docker's default /dev/shm is 64 MB. Postgres parallel queries need more and fail with
+    # "could not resize shared memory segment ... No space left on device" (seen 2026-12-06).
+    shm_size: 1g
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U hindsight -d hindsight"]
       interval: 5s
