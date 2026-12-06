@@ -16,6 +16,7 @@ This is how I'm building my Hindsight server: Hindsight and its database on an U
 - [Measured](#measured)
 - [Possible improvements](#possible-improvements)
 - [Not done yet](#not-done-yet)
+- [Troubleshooting](#troubleshooting)
 
 ![Hindsight server build 00](hindsight-server-build-00.svg)
 
@@ -376,3 +377,42 @@ To roll back: `sudo systemctl revert hindsight-qwen`, restore Gemma's `-ts 53,47
 
 - The real deployment starts from a fresh database. Hindsight 1.3.0 started on a volume that holds 1.0.0 data would migrate it in place, which was never tried: this build was tested on a throwaway 1.3.0 database.
 - Thinking-on was only tried at a 6,000-token cap, never at Hindsight's real 16,000-token retain budget.
+
+## Troubleshooting
+
+### Hindsight cannot reach the AI server
+
+**Symptom.** Retain, reflect or consolidation fail with `ConnectionTimeoutError: Connection timeout to host http://<AI_SERVER_HOST>:800x/...`, and `curl` from the Hindsight host fails too, with no HTTP status (`000`, or `Couldn't connect to server`).
+
+**Likely causes**, from most to least common:
+
+- The AI server is off or still booting, or one of the three model services is down.
+- The AI server's address changed (DHCP), so `<AI_SERVER_HOST>` in the Hindsight settings is stale.
+- The firewall on the AI server does not allow the Hindsight host's subnet (see [Firewall](#firewall)).
+- A Docker network on the Hindsight host uses the same address range as the LAN. Each Compose stack gets its own private network, and Docker hands out `172.` ranges first. Once those run out, after many stacks have been started, it moves on to `192.168.x.0/20` ranges, which can cover the LAN. The host then sends traffic for `<AI_SERVER_HOST>` into that Docker network instead of out to the LAN.
+
+**How to tell which.** On the Hindsight host:
+
+```bash
+curl -sS -m 5 http://<AI_SERVER_HOST>:8001/health   # {"status":"ok"} when all is well
+ip route get <AI_SERVER_HOST>                         # should name the LAN interface (eth0 under WSL2)
+```
+
+If `ip route get` names a `br-<id>` interface, it is the Docker clash; `docker network ls --no-trunc | grep <id>` names the stack that owns it. If the route is fine, check the AI server itself: `systemctl status hindsight-qwen hindsight-gemma hindsight-decision` and `curl http://127.0.0.1:8001/health` there.
+
+### 2026-12-06: Tradecraft's Docker network covered the LAN
+
+Every model call failed although the AI server was up and reachable over SSH from another machine. On the Hindsight host (Docker Engine inside the WSL2 Ubuntu), `ip neigh` showed the AI server's address on `br-0007ed2eac62`, which `docker network inspect` named as `tradecraft_default` with a `192.168.0.0/20` range. Tradecraft's compose files set only ports; Docker chose the range because its `172.` ranges had run out.
+
+The fix, on the Hindsight host:
+
+```bash
+# 1. Make Docker use only 172. ranges (merge into daemon.json if it already holds settings)
+echo '{ "default-address-pools": [ { "base": "172.17.0.0/12", "size": 24 } ] }' | sudo tee /etc/docker/daemon.json
+sudo systemctl restart docker
+
+# 2. Remove Tradecraft and its network; no -v, so its database volume stays
+docker compose -p tradecraft down
+```
+
+Then Tradecraft was redeployed with Actions, "Deploy App - Tradecraft", Run workflow, which supplies its secrets and gives it a new `172.` range. A bare `docker compose up -d` in the repo folder would fail on the required secrets or start the dev override. Hindsight retries by itself and needed no restart.
