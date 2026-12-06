@@ -84,6 +84,64 @@ then edit `~/.hindsight/coding-agent.json` (it holds the bearer key, so it stays
 
 `bankId: "personal"` keeps one bank shared with other harnesses (the default is one bank per repo). `autoInject: "recall"` avoids the default low-budget reflect at the first prompt, `codebaseSurvey: false` keeps it from spending Claude tokens, and `autoUpdate: false` pins the version. The installer also registers its own MCP server named `hindsight`, which replaces a direct HTTP entry of that name. Check a machine with the `hindsight_diagnose` tool, or `npx @vectorize-io/hindsight-coding-agents stats`. Verified on one machine only: recall injected at prompt time, and the whole conversation retained (a completed retain, 93 facts) at a size of about 280k characters, far larger than the old condensed transcript, so watch the extraction key's spend.
 
+## Banks
+
+Two banks, a personal one and a work one, applied on 2026-12-06 with `PATCH /v1/default/banks/{id}/config` (body `{"updates": {...}}`). The MCP URL decides the bank, so the missions never route anything: `/mcp/personal/` and `/mcp/<work-bank>/`.
+
+- `personal`: anything that is the owner's own. Any agent may write to it: Claude Code, Hermes, the DeepSeek harness and others.
+- `<work-bank>` (its real name is kept out of this repo): the owner's job.
+
+A topic big enough to need its own bank (say, `personal_finance`) can be split out later using the `area:` tags, so nothing needs it now.
+
+### Missions
+
+`retain_mission`, `personal`:
+
+> This bank is the owner's own long-term memory, written to by any AI agent they use. Keep what will matter later: decisions and the reasons for them, preferences and ways of working, how their projects, servers and tools are set up, problems and how they were fixed, plans, and where each piece of work stands.
+>
+> Keep identifiers verbatim, because they are how this bank is searched: commit hashes, ticket and log IDs, URLs, file paths, exact commands, config keys, version numbers and dates. One claim per fact.
+>
+> Mark how sure each fact is: decided by the owner or only suggested by an agent; done, committed, deployed or verified, or only planned. Never turn a suggestion or a plan into a decision, and never assume the owner agreed. When a later decision replaces an earlier one, record the new one and what it replaced.
+>
+> For a problem that was solved, keep what triggered it, the symptom, the cause if known, what did not work, the fix, and how it was checked. Scope it to the project, machine, tool or version; do not turn a local quirk into a general rule.
+>
+> Never store personal data or secrets as values: no passwords, API keys, tokens, account or card numbers, ID numbers, email addresses, phone numbers, home addresses, health or money details. Never store facts about other people (colleagues, clients, candidates, family); mention them only by role when a decision needs it. When such a thing matters, store only a reference to where it lives (a file path, URL, ticket or log ID, or the name of the secret in the secret manager), never the value itself. Never store pasted code, logs or command output: store the conclusion and a pointer to the source (commit, file, log ID).
+
+`retain_mission`, `<work-bank>`: the same, except for two parts. Its first paragraph reads "This bank is the owner's memory of their job at <employer>, written to by any AI agent they use for that work. Keep what will matter later: how their work systems, projects and processes are set up, decisions and the reasons for them, conventions, problems and how they were fixed, their tasks and where each stands." Before the last paragraph it adds "Never store company-confidential content itself (customer or candidate records, contracts, prices, internal figures): store a reference to it."
+
+`reflect_mission`, `personal`: "You are the owner's long-term personal memory, answering the owner or one of their agents. Ground every answer in stored memories; when one decision replaced another, give the newest and say it replaced the old one. Say plainly when memory does not know or when memories conflict. Give references (IDs, URLs, file paths) instead of reconstructing personal data or secrets." The `<work-bank>` mission is the same, but it opens with "You are the owner's work memory for their job at <employer>" and its references are "ticket IDs, URLs, document links".
+
+Why the missions read this way:
+
+- **References, not values.** There is always a way to point to sensitive data (an ID, a URL, a secret's name), so the value itself never needs to be stored.
+- **Decided versus only suggested.** Many agents write to these banks. Without this, one agent's idea comes back later as the owner's decision.
+- **No "work does not belong here" line in `personal`.** The URL already routes work to `<work-bank>`. That line could only make the extractor drop things that are the owner's own.
+
+### Settings
+
+| Setting | Value | Why |
+|---|---|---|
+| `disposition_skepticism` / `_literalism` / `_empathy` | 4 / 4 / 2 | Agents sometimes store guesses, so reflect leans towards checked facts and exact decided values. These only affect reflect. |
+| `retain_extraction_mode` | `concise` | Fewest facts, so the least Qwen time. |
+| `retain_custom_instructions` | unset | It only works in `custom` mode, which replaces the built-in extraction rules. |
+| `retain_chunk_size` | `6000` (default `3000`) | Half as many Qwen calls on a long transcript. Each call also carries a fixed extraction prompt of a few thousand tokens. |
+| `retain_strategies` / `retain_default_strategy` | `{"general": {"retain_extraction_mode": "concise"}}` / `general` | The coding-agents plugin sets a default strategy only when the bank lacks one. Without this, the plugin's `git` strategy, with its commit-message mission, would become the default for every writer, including non-Claude agents. |
+| `entity_labels` | `personal`: an `area` group (`multi-values`, `tag: true`) with the values coding, self-hosting, ai-tools, trading, finance, health, learning and life-admin. `<work-bank>`: none yet. | Lets recall filter by area, and lets a bank be split by tag later. |
+| `observations_mission` | unset | Setting it replaces the built-in consolidation rules completely. |
+| `enable_observations` / `enable_auto_consolidation` | on / on | They run on Gemma, which is fast. Pages are built from observations. |
+| `page_default_trigger` | `{"refresh_after_consolidation": false, "refresh_cron": "17 20 * * *"}`; for `<work-bank>`, `"47 20 * * *"` | Pages refresh once a day at 04:17 and 04:47 Singapore time, not after every consolidation. See below. |
+| `mental_model_min_refresh_interval_seconds` | `21600` (default `0`) | A burst of automatic triggers folds into one refresh every 6 hours at most. |
+| `memory_defense` | `{"enabled": true, "default_action": "allow", "rules": [{"on": "sensitive_data", "action": "redact"}]}` | 45 regexes, no LLM cost. Any secret or ID that slips past the mission is stored as `[REDACTED:type]`. |
+| `default_timezone` | `Asia/Singapore` | Memory dates are written in local time. |
+| `mission`, `background`, `disposition` on the bank | empty | Deprecated in 1.3.0. `reflect_mission` and the `disposition_*` config fields replace them. |
+
+**Why pages refresh once a day.** On 2026-12-06 the old `personal` bank's page refreshes looped. Each one ran reflect on Qwen, hit `HINDSIGHT_API_REFLECT_WALL_TIMEOUT` (300 s, which also bounds a refresh) and was retried, and Qwen did nothing else in the meantime. A failed refresh is retried, then the page's automatic triggers pause until a refresh succeeds. The minimum interval counts from the last *successful* refresh, so it does not slow the retries. What helps is refreshing less often, which the daily cron does, and refreshes that finish in time.
+
+Two further fixes have not been applied:
+
+- **Run refreshes on Gemma.** `HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_*` (server env, falls back to `REFLECT_LLM_*`) can move refreshes off Qwen. Gemma's 16k context may be too small for a large page.
+- **Change the plugin's page schedule.** The plugin's `pageTriggerCron` (`0 4 * * *` UTC) overrides the bank default on the pages the plugin creates.
+
 ## Verify
 
 ```bash
