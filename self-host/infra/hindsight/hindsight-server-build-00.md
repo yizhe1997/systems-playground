@@ -12,6 +12,7 @@ This is how I'm building my Hindsight server: Hindsight and its database on an U
 - [Firewall](#firewall)
 - [Memory budget](#memory-budget)
 - [Hindsight settings](#hindsight-settings)
+- [Bank settings](#bank-settings)
 - [Connecting a client](#connecting-a-client)
 - [Measured](#measured)
 - [Possible improvements](#possible-improvements)
@@ -317,6 +318,54 @@ The values that point Hindsight at these three servers. They are Infisical value
 
 The model names are the `--alias` values the servers were started with. The decision model is on only when all four of its variables are set. The concurrency limits (`HINDSIGHT_API_LLM_MAX_CONCURRENT` and friends) are tuning for these slow local models and stay in the compose file.
 
+## Bank settings
+
+How the two banks are configured, set with `PATCH /v1/default/banks/{id}/config` (body `{"updates": {...}}`). Most of these choices keep work off Qwen, the slow model on this build. Which bank is which, and how a client picks one, is in the [service README](README.md#banks).
+
+### Missions
+
+`retain_mission`, `personal`:
+
+> This bank is the owner's own long-term memory, written to by any AI agent they use. Keep what will matter later: decisions and the reasons for them, preferences and ways of working, how their projects, servers and tools are set up, problems and how they were fixed, plans, and where each piece of work stands.
+>
+> Keep identifiers verbatim, because they are how this bank is searched: commit hashes, ticket and log IDs, URLs, file paths, exact commands, config keys, version numbers and dates. One claim per fact.
+>
+> Mark how sure each fact is: decided by the owner or only suggested by an agent; done, committed, deployed or verified, or only planned. Never turn a suggestion or a plan into a decision, and never assume the owner agreed. When a later decision replaces an earlier one, record the new one and what it replaced.
+>
+> For a problem that was solved, keep what triggered it, the symptom, the cause if known, what did not work, the fix, and how it was checked. Scope it to the project, machine, tool or version; do not turn a local quirk into a general rule.
+>
+> Never store personal data or secrets as values: no passwords, API keys, tokens, account or card numbers, ID numbers, email addresses, phone numbers, home addresses, health or money details. Never store facts about other people (colleagues, clients, candidates, family); mention them only by role when a decision needs it. When such a thing matters, store only a reference to where it lives (a file path, URL, ticket or log ID, or the name of the secret in the secret manager), never the value itself. Never store pasted code, logs or command output: store the conclusion and a pointer to the source (commit, file, log ID).
+
+`retain_mission`, `<work-bank>`: the same, except for two parts. Its first paragraph reads "This bank is the owner's memory of their job at <employer>, written to by any AI agent they use for that work. Keep what will matter later: how their work systems, projects and processes are set up, decisions and the reasons for them, conventions, problems and how they were fixed, their tasks and where each stands." Before the last paragraph it adds "Never store company-confidential content itself (customer or candidate records, contracts, prices, internal figures): store a reference to it."
+
+`reflect_mission`, `personal`: "You are the owner's long-term personal memory, answering the owner or one of their agents. Ground every answer in stored memories; when one decision replaced another, give the newest and say it replaced the old one. Say plainly when memory does not know or when memories conflict. Give references (IDs, URLs, file paths) instead of reconstructing personal data or secrets." The `<work-bank>` mission is the same, but it opens with "You are the owner's work memory for their job at <employer>" and its references are "ticket IDs, URLs, document links".
+
+Why the missions read this way:
+
+- **References, not values.** There is always a way to point to sensitive data (an ID, a URL, a secret's name), so the value itself never needs to be stored.
+- **Decided versus only suggested.** Many agents write to these banks. Without this, one agent's idea comes back later as the owner's decision.
+- **No "work does not belong here" line in `personal`.** The URL already routes work to `<work-bank>`. That line could only make the extractor drop things that are the owner's own.
+
+### Settings
+
+| Setting | Value | Why |
+|---|---|---|
+| `disposition_skepticism` / `_literalism` / `_empathy` | 4 / 4 / 2 | Agents sometimes store guesses, so reflect leans towards checked facts and exact decided values. These only affect reflect. |
+| `retain_extraction_mode` | `concise` | Fewest facts, so the least Qwen time. |
+| `retain_custom_instructions` | unset | It only works in `custom` mode, which replaces the built-in extraction rules. |
+| `retain_chunk_size` | `6000` (default `3000`) | Half as many Qwen calls on a long transcript. Each call also carries a fixed extraction prompt of a few thousand tokens. |
+| `retain_strategies` / `retain_default_strategy` | `{"general": {"retain_extraction_mode": "concise"}}` / `general` | The coding-agents plugin sets a default strategy only when the bank lacks one. Without this, the plugin's `git` strategy, with its commit-message mission, would become the default for every writer, including non-Claude agents. |
+| `entity_labels` | `personal`: an `area` group (`multi-values`, `tag: true`) with the values coding, self-hosting, ai-tools, trading, finance, health, learning and life-admin. `<work-bank>`: none yet. | Lets recall filter by area, and lets a bank be split by tag later. |
+| `observations_mission` | unset | Setting it replaces the built-in consolidation rules completely. |
+| `enable_observations` / `enable_auto_consolidation` | on / on | They run on Gemma, which is fast. Pages are built from observations. |
+| `page_default_trigger` | `{"refresh_after_consolidation": false, "refresh_cron": "17 20 * * *"}`; for `<work-bank>`, `"47 20 * * *"` | Pages refresh once a day at 04:17 and 04:47 Singapore time, not after every consolidation. See below. |
+| `mental_model_min_refresh_interval_seconds` | `21600` (default `0`) | A burst of automatic triggers folds into one refresh every 6 hours at most. |
+| `memory_defense` | `{"enabled": true, "default_action": "allow", "rules": [{"on": "sensitive_data", "action": "redact"}]}` | 45 regexes, no LLM cost. Any secret or ID that slips past the mission is stored as `[REDACTED:type]`. |
+| `default_timezone` | `Asia/Singapore` | Memory dates are written in local time. |
+| `mission`, `background`, `disposition` on the bank | empty | Deprecated in 1.3.0. `reflect_mission` and the `disposition_*` config fields replace them. |
+
+**Why pages refresh once a day.** With page refresh after every consolidation, the refreshes looped. Each one ran reflect on Qwen, hit `HINDSIGHT_API_REFLECT_WALL_TIMEOUT` (300 s, which also bounds a refresh) and was retried, and Qwen did nothing else in the meantime. A failed refresh is retried, then the page's automatic triggers pause until a refresh succeeds. The minimum interval counts from the last *successful* refresh, so it does not slow the retries. What helps is refreshing less often, which the daily cron does, and refreshes that finish in time. The Claude Code plugin's own page schedule is set to match; see the [service README](README.md#claude-code-memory-automatic).
+
 ## Connecting a client
 
 The MCP test used Hindsight's plain HTTP route, one bank per URL, against a throwaway stack (loopback only, no authentication). A project `.mcp.json` in the working folder, equivalent to `claude mcp add --transport http hindsight <url>`:
@@ -372,6 +421,8 @@ With Qwen's experts in RAM, Qwen generates about 30 t/s, and running both models
 3. Change Gemma's `-ts` to about `62,38` and restart it, start the decision model, then repeat the ten-note load while sampling `nvidia-smi`. Keep the change only if GPU1's lowest free memory is clearly above 235 MiB.
 
 To roll back: `sudo systemctl revert hindsight-qwen`, restore Gemma's `-ts 53,47`, and restart both.
+
+**Run page refreshes on Gemma.** `HINDSIGHT_API_MENTAL_MODEL_REFRESH_LLM_*` (server env, falls back to `REFLECT_LLM_*`) could move refreshes off Qwen. No benchmark here covers it, and Gemma's 16k context may be too small for a large page.
 
 ## Not done yet
 

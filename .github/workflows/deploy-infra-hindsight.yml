@@ -5,6 +5,9 @@ on:
       - main
     paths:
       - 'self-host/infra/hindsight/**'
+      # Docs and their diagrams change nothing that is deployed.
+      - '!self-host/infra/hindsight/**/*.md'
+      - '!self-host/infra/hindsight/**/*.svg'
       - '.github/workflows/deploy-infra-hindsight.yml'
   workflow_dispatch:
 
