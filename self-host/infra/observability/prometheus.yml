@@ -22,3 +22,9 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["host.docker.internal:18085"]
+
+  # Same pattern as portfolio-backend. hindsight publishes 8888 on the docker0 address for this
+  # (see self-host/infra/hindsight/docker-compose.yml); the public tunnel returns 404 for /metrics.
+  - job_name: hindsight
+    static_configs:
+      - targets: ["host.docker.internal:8888"]

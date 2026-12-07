@@ -27,6 +27,8 @@ Grafana ships with both datasources pre-wired (provisioned from `grafana/provisi
 3. Repeat with dashboard ID `14282` (cAdvisor / Docker Container & Host Metrics) — covers per-container resource usage.
 4. For logs: **Explore** → select the **Loki** datasource → query `{container=~".+"}` to confirm logs are flowing, then build/save a dashboard panel as needed.
 
+The three Hindsight dashboards (API Service, LLM Metrics, Operations) are the exception: they are provisioned from `grafana/provisioning/dashboards/hindsight-*.json`, copied unchanged from [vectorize-io/hindsight `monitoring/grafana/dashboards`](https://github.com/vectorize-io/hindsight/tree/main/monitoring/grafana/dashboards). Re-copy them when bumping Hindsight's pinned version. Hindsight is scraped as job `hindsight` and sends traces to Tempo over OTLP HTTP (`4318`).
+
 ## Phase 2
 
 Tempo is now live — the portfolio backend and frontend are instrumented with OpenTelemetry and export traces to it over OTLP gRPC (`localhost:4317`). No dashboard-building was done as part of wiring it up; use Grafana's **Explore** tab with the Tempo datasource (search by `service.name = portfolio-backend` or `portfolio-frontend`), and use a trace's "Logs for this span" link to jump to the matching Loki log line via the `trace_id` field the backend now logs.

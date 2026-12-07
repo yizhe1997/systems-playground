@@ -34,10 +34,20 @@ services:
       # holds the API key, so it is only routed through the `ui-route` service below, behind
       # Cloudflare Access. Otherwise reach it from the host (or an SSH tunnel) at http://localhost:9999.
       - "127.0.0.1:8888:8888"
+      # Also on the docker0 bridge address, which is what host.docker.internal resolves to from other
+      # containers, so the observability stack's Prometheus can scrape /metrics. Not on the LAN. If
+      # docker0 ever moves (daemon.json address pools), update this and observability/prometheus.yml.
+      - "172.16.0.1:8888:8888"
       - "127.0.0.1:9999:9999"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - HINDSIGHT_API_DATABASE_URL=postgresql://hindsight:${HINDSIGHT_POSTGRES_PASSWORD}@db:5432/hindsight
       - HINDSIGHT_API_WORKER_ID=hindsight-prod
+      # Traces to the observability stack's Tempo (OTLP HTTP, host-published 4318). Spans carry the full
+      # LLM prompts and completions, i.e. memory content, kept 14 days in Tempo and visible in Grafana.
+      - HINDSIGHT_API_OTEL_TRACES_ENABLED=true
+      - HINDSIGHT_API_OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318
       # Auth. Every request needs "Authorization: Bearer <key>" or gets a 401. The :? makes a bare
       # `docker compose up -d` at host boot (wsl-startup.sh has no Infisical secrets) fail closed
       # instead of recreating the container with an empty key; the running container is restored
