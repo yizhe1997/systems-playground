@@ -95,6 +95,9 @@ services:
       # until HOST is set. Port 8888 serves both the REST API and the MCP endpoint (/mcp/...).
       - cloudflare.tunnel.hostname=${HINDSIGHT_SUBDOMAIN:-memory}.${HOST:?HOST must be set}
       - cloudflare.tunnel.port=8888
+      # /metrics has no auth (operation, LLM call/token and DB pool counts), so cloudflared answers 404
+      # for it instead of forwarding. Still reachable on the host at http://localhost:8888/metrics.
+      - cloudflare.tunnel.block-paths=^/+metrics
 
   # Carries the tunnel labels for the Control Plane UI and does nothing else. cloudflared-sync.sh
   # reads one hostname/port pair per container and `hindsight` already spends its pair on the API

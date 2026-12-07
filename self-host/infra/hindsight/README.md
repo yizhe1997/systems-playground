@@ -33,7 +33,7 @@ Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOM
 
 ## Going public
 
-Nothing is published until `HOST` is set; then `memory.<HOST>` routes to port `8888` via `cloudflared-sync.sh` (label on the container). The only gate on `8888` is the bearer key, so keep it long and rotate it by changing the Infisical value and redeploying.
+Nothing is published until `HOST` is set; then `memory.<HOST>` routes to port `8888` via `cloudflared-sync.sh` (label on the container). The only gate on `8888` is the bearer key, so keep it long and rotate it by changing the Infisical value and redeploying. `/metrics` needs no key, so the `cloudflare.tunnel.block-paths=^/+metrics` label makes cloudflared answer 404 for it publicly; on the host it still answers at `http://localhost:8888/metrics`.
 
 ### Control Plane UI (`memory-ui.<HOST>`)
 

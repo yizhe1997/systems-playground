@@ -34,6 +34,8 @@ labels:
 
 Every ~30s (`CLOUDFLARED_SYNC_INTERVAL`, default 30), the script re-scans every running container on the host for both labels, regenerates the block between two marker comments in `config.yml` (`bootstrap.sh` templates those markers into a fresh `config.yml` automatically — see step 8 there), runs `cloudflared tunnel route dns` for any hostname that needs one, and restarts `cloudflared` to pick up the change via `systemctl --user restart cloudflared.service` — not a manual `pkill`/`nohup` — since `cloudflared` runs as its own supervised systemd unit now (see above) and a bare restart alongside `Restart=always` would race it. Missing either label skips that container entirely — it never guesses a port. Anything outside the marker block (the tunnel/credentials-file header, the catch-all 404, or any entry you'd rather manage by hand) is left untouched.
 
+To keep some paths of a published service off the internet, add `cloudflare.tunnel.block-paths=<regex>` (for example `^/+metrics`). The sync puts a `service: http_status:404` rule for that hostname and path before the service's own rule, so cloudflared answers 404 without forwarding, while the path still works on the host (`http://localhost:<port>/...`). Join several paths with `|` in one regex. A value that does not start with `^/` or holds other characters leaves the hostname unrouted, with a warning, as a bad Access pair does.
+
 Off by default (`CLOUDFLARED_SYNC_ENABLED` falls back to `false`) — turning it on is a deliberate choice, since it means `cloudflared` can restart itself automatically whenever a labelled container's set changes.
 
 ## Why the registry starts second

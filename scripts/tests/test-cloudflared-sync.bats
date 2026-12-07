@@ -152,3 +152,29 @@ sync() { bash "$REPO_ROOT/self-host/infra/scripts/cloudflared-sync.sh"; }
   [ "$status" -eq 0 ]
   [ ! -e "$T/calls/pkill" ]
 }
+
+@test "block-paths: a 404 rule for that path comes before the hostname's normal rule" {
+  container c1 cloudflare.tunnel.hostname=memory.example.test cloudflare.tunnel.port=8888 \
+    'cloudflare.tunnel.block-paths=^/metrics'
+  run sync
+  [ "$status" -eq 0 ]
+  run cat "$T/cf/config.yml"
+  [[ "$output" == *"  - hostname: memory.example.test
+    path: '^/metrics'
+    service: http_status:404
+  - hostname: memory.example.test
+    service: http://localhost:8888
+"* ]]
+  [[ "$output" == *"  - service: http_status:404" ]]
+}
+
+@test "block-paths: a value that is not a ^/ path regex is refused, hostname not routed" {
+  container c1 cloudflare.tunnel.hostname=memory.example.test cloudflare.tunnel.port=8888 \
+    "cloudflare.tunnel.block-paths=/metrics' }"
+  container c2 cloudflare.tunnel.hostname=b.example.test cloudflare.tunnel.port=3081 \
+    "cloudflare.tunnel.block-paths=^/metrics', service: http://evil #"
+  run sync
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"block-paths must be a path regex"* ]]
+  ! grep -q -E 'memory.example.test|b.example.test|evil' "$T/cf/config.yml"
+}
