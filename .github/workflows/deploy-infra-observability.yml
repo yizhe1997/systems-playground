@@ -60,6 +60,13 @@ jobs:
           TARGET="$INFRA_BASE_DIR/observability"
           mkdir -p "$TARGET"
 
+          # Keep the deployed copies of the bind-mounted configs (see the reload loop below), so the new
+          # ones can be compared against them after the sync.
+          PREV=$(mktemp -d)
+          for f in prometheus.yml loki-config.yaml promtail-config.yaml tempo.yaml; do
+            if [ -f "$TARGET/$f" ]; then cp "$TARGET/$f" "$PREV/"; fi
+          done
+
           echo "📦 Syncing observability compose + config (loki-config.yaml, promtail-config.yaml, prometheus.yml, grafana/provisioning)..."
           cp -r self-host/infra/observability/. "$TARGET/"
           rm -f "$TARGET/README.md" "$TARGET/.env.example"
@@ -78,6 +85,22 @@ jobs:
           echo "🔄 Restarting observability..."
           docker compose pull
           docker compose up -d
+          # up -d does not recreate a container when only a bind-mounted config file changed, so a new
+          # config would sit unread. For each file that changed (or is new on this host): Prometheus
+          # reloads prometheus.yml on SIGHUP without restarting; Loki, Promtail and Tempo only read their
+          # config at startup, so they are restarted. Grafana provisioning needs nothing: it rescans every 30s.
+          for pair in prometheus:prometheus.yml loki:loki-config.yaml promtail:promtail-config.yaml tempo:tempo.yaml; do
+            svc="${pair%%:*}"; f="${pair#*:}"
+            if cmp -s "$PREV/$f" "$TARGET/$f"; then continue; fi
+            if [ "$svc" = prometheus ]; then
+              echo "♻️ $f changed - reloading prometheus..."
+              docker kill -s HUP observability-prometheus > /dev/null
+            else
+              echo "♻️ $f changed - restarting $svc..."
+              docker restart "observability-$svc" > /dev/null
+            fi
+          done
+          rm -rf "$PREV"
           echo "✅ observability deployed."
           '
 
