@@ -85,6 +85,11 @@ services:
       - HINDSIGHT_API_DECISION_MODEL_BASE_URL
       - HINDSIGHT_API_DECISION_MODEL_MODEL
       - HINDSIGHT_API_DECISION_MODEL_API_KEY
+      # The decision server runs with --max-request-tokens 12000 (hindsight-server-build-00.md) and
+      # refuses anything bigger with a 400. Unset, Hindsight only splits requests above 54000, so big
+      # reflect rank/evidence calls failed. Kept under 12000 because Hindsight counts tokens with
+      # o200k_base on the JSON body, not with the model's tokenizer. Ignored when the model is off.
+      - HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS=10000
       # Limits for slow local models: each llama-server has one slot, so keep concurrency low.
       - HINDSIGHT_API_LLM_MAX_CONCURRENT=2
       - HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT=1
@@ -93,8 +98,11 @@ services:
       - HINDSIGHT_API_REFLECT_LLM_TIMEOUT=300
       # Must stay above the retain chunk size and fit the model's 32768-token context with the prompt.
       - HINDSIGHT_API_RETAIN_MAX_COMPLETION_TOKENS=16000
-      # Default is 8 facts per consolidation call; 2 suits small local models.
-      - HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE=2
+      # Default is 8 facts per consolidation call. At 2, prompts reached ~16000 tokens and left Gemma's
+      # 16384 context (hindsight-server-build-00.md) no room to answer. 1 makes each prompt smaller
+      # without trimming what Gemma sees (unlike lowering CONSOLIDATION_SOURCE_FACTS_MAX_TOKENS); the
+      # cost is about twice as many consolidation calls, which run in the background.
+      - HINDSIGHT_API_CONSOLIDATION_LLM_BATCH_SIZE=1
       # Embeddings and reranker are deliberately NOT set here: this service already holds vectors made by
       # the current embedder, and changing it needs `hindsight-admin reembed` first. The throwaway test
       # stack used HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL=hindsight-ai/hs-embed-1 and
