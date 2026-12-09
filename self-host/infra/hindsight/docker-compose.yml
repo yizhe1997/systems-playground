@@ -31,8 +31,8 @@ services:
     ports:
       # Loopback only. The API/MCP port is published to the internet solely through the Cloudflare
       # tunnel label below. The Control Plane UI (9999) has no auth of its own in this setup and
-      # holds the API key, so it is only routed through the `ui-route` service below, behind
-      # Cloudflare Access. Otherwise reach it from the host (or an SSH tunnel) at http://localhost:9999.
+      # holds the API key, so it is reached only over Tailscale (the `ts-memory-ui` service below)
+      # or from the host at http://localhost:9999.
       - "127.0.0.1:8888:8888"
       # Also on the docker0 bridge address, which is what host.docker.internal resolves to from other
       # containers, so the observability stack's Prometheus can scrape /metrics. Not on the LAN. If
@@ -117,31 +117,43 @@ services:
       # for it instead of forwarding. Still reachable on the host at http://localhost:8888/metrics.
       - cloudflare.tunnel.block-paths=^/+metrics
 
-  # Carries the tunnel labels for the Control Plane UI and does nothing else. cloudflared-sync.sh
-  # reads one hostname/port pair per container and `hindsight` already spends its pair on the API
-  # (8888), so the UI's pair (9999) lives here. The UI holds the API key, so it is published ONLY
-  # when its Cloudflare Access application exists: with HINDSIGHT_UI_ACCESS_AUD unset the hostname
-  # label is empty and the sync skips this container, leaving the UI on loopback.
-  ui-route:
-    image: alpine:3.20
-    command: ["tail", "-f", "/dev/null"]
-    network_mode: none
-    read_only: true
+  # The Control Plane UI holds the API key, so it is never on the public internet. This sidecar joins
+  # your tailnet as the device memory-ui (https://memory-ui.<tailnet>.ts.net) and serves the UI to
+  # tailnet devices only (ADR 005). Same shape as the sidecars in dsh's compose: userspace networking,
+  # no capabilities, TS_AUTHKEY (Infisical, prod) needed only the first time, identity kept in the volume.
+  ts-memory-ui:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: memory-ui
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_memory_ui_state:/var/lib/tailscale
+    configs:
+      - source: serve-memory-ui
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
     depends_on:
       - hindsight
-    restart: unless-stopped
-    labels:
-      - cloudflare.tunnel.hostname=${HINDSIGHT_UI_ACCESS_AUD:+${HINDSIGHT_UI_SUBDOMAIN:-memory-ui}.${HOST:?HOST must be set}}
-      - cloudflare.tunnel.port=9999
-      # With BOTH set, cloudflared itself rejects any request lacking a valid Access token for this
-      # application, so a deleted or mis-scoped Access policy cannot expose the UI. Set both or
-      # neither: a half-set pair leaves the hostname unrouted (see cloudflared-sync.sh).
-      - cloudflare.tunnel.access-aud=${HINDSIGHT_UI_ACCESS_AUD:-}
-      - cloudflare.tunnel.access-team=${CF_ACCESS_TEAM:-}
 
 volumes:
   postgres_data:
+  ts_memory_ui_state:
+
+# $${TS_CERT_DOMAIN} reaches the container as ${TS_CERT_DOMAIN}, filled in by tailscale's containerboot
+# with the device's own name. No AllowFunnel: nothing is exposed to the internet.
+configs:
+  serve-memory-ui:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://hindsight:9999"}}}}}

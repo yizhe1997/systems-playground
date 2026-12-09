@@ -1,10 +1,10 @@
 // Build-time patch for the pinned dsh release (see the Dockerfile and ADR 004).
 //
 // dsh's browser client enables host settings (Settings > Models, the provider directory, the General page)
-// only when the page's own hostname is loopback. On dsh.<HOST> the page is a "remote browser", so those
+// only when the page's own hostname is loopback. On dsh.<tailnet>.ts.net the page is a "remote browser", so those
 // screens fail with "settings are unavailable in this browser" and models cannot be created or edited.
 // The restriction exists only in the client: the server's settings service has no such check, and every
-// request to it already has to pass Cloudflare Access, the trusted-host fence and dsh's session cookie.
+// request to it already has to come from the owner's tailnet, pass the trusted-host fence and dsh's session cookie.
 //
 // This rewrites the two client-side checks so the page always uses host settings. It fails the image
 // build unless each expected line is present exactly once, so a dsh upgrade that changes this code

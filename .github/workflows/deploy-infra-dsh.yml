@@ -26,19 +26,10 @@ jobs:
     runs-on: self-hosted
     env:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
-      # Optional. While HOST is unset the stack is reachable only on the host loopback; setting it publishes
-      # <DSH_SUBDOMAIN or dsh>.<HOST> through the Cloudflare Tunnel, so create its Cloudflare Access policy
-      # first (see self-host/infra/dsh/README.md).
-      HOST: ${{ vars.HOST }}
-      DSH_SUBDOMAIN: ${{ vars.DSH_SUBDOMAIN }}
-      # Optional, both or neither: your Zero Trust team name (the <team> in <team>.cloudflareaccess.com) and the
-      # dsh Access application's Audience (AUD) tag. Together they make cloudflared reject requests that did not
-      # pass Cloudflare Access. Identifiers, not secrets, so plain repository variables.
-      CF_ACCESS_TEAM: ${{ vars.CF_ACCESS_TEAM }}
-      DSH_ACCESS_AUD: ${{ vars.DSH_ACCESS_AUD }}
-      # Optional: publish the LiteLLM admin UI. Needs its own Cloudflare Access application first (see dsh README).
-      LITELLM_SUBDOMAIN: ${{ vars.LITELLM_SUBDOMAIN }}
-      LITELLM_ACCESS_AUD: ${{ vars.LITELLM_ACCESS_AUD }}
+      # Optional: your tailnet's DNS name (e.g. tail1234.ts.net, Tailscale admin console > DNS). dsh and the LiteLLM UI
+      # are served only to your tailnet, at dsh.<TS_TAILNET> and litellm.<TS_TAILNET> (ADR 005). Unset, both stay on the
+      # host loopback. Not a secret, so a plain repository variable; TS_AUTHKEY comes from Infisical.
+      TS_TAILNET: ${{ vars.TS_TAILNET }}
       INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
       INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
@@ -135,17 +126,12 @@ jobs:
           cp -v self-host/infra/dsh/link.sh "$TARGET/link.sh"
           cp -v self-host/infra/dsh/mcp-link.sh "$TARGET/mcp-link.sh"
 
-          # Persist the (non-secret) hostname settings so a manual docker compose up -d in this directory renders the
-          # same tunnel label instead of an empty one, which would silently drop the public route.
+          # Persist the (non-secret) tailnet name so a manual docker compose up -d here, and link.sh, use the same
+          # Tailscale names. The old Cloudflare lines (HOST, *_SUBDOMAIN, *_ACCESS_AUD, CF_ACCESS_TEAM) are dropped.
           ENV_FILE="$TARGET/.env"
           touch "$ENV_FILE"
-          grep -v -E "^(HOST|DSH_SUBDOMAIN|CF_ACCESS_TEAM|DSH_ACCESS_AUD|LITELLM_SUBDOMAIN|LITELLM_ACCESS_AUD)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
-          if [ -n "${HOST:-}" ]; then printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"; fi
-          if [ -n "${DSH_SUBDOMAIN:-}" ]; then printf "DSH_SUBDOMAIN=%s\n" "$DSH_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
-          if [ -n "${CF_ACCESS_TEAM:-}" ]; then printf "CF_ACCESS_TEAM=%s\n" "$CF_ACCESS_TEAM" >> "$ENV_FILE.tmp"; fi
-          if [ -n "${DSH_ACCESS_AUD:-}" ]; then printf "DSH_ACCESS_AUD=%s\n" "$DSH_ACCESS_AUD" >> "$ENV_FILE.tmp"; fi
-          if [ -n "${LITELLM_SUBDOMAIN:-}" ]; then printf "LITELLM_SUBDOMAIN=%s\n" "$LITELLM_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
-          if [ -n "${LITELLM_ACCESS_AUD:-}" ]; then printf "LITELLM_ACCESS_AUD=%s\n" "$LITELLM_ACCESS_AUD" >> "$ENV_FILE.tmp"; fi
+          grep -v -E "^(TS_TAILNET|HOST|DSH_SUBDOMAIN|CF_ACCESS_TEAM|DSH_ACCESS_AUD|LITELLM_SUBDOMAIN|LITELLM_ACCESS_AUD)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          if [ -n "${TS_TAILNET:-}" ]; then printf "TS_TAILNET=%s\n" "$TS_TAILNET" >> "$ENV_FILE.tmp"; fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"
           rm -f "$ENV_FILE.tmp"
 
@@ -163,10 +149,10 @@ jobs:
           # (for example dsh has never started, or its MCP file holds hand-written entries) only prints a warning.
           echo "🔗 Linking dsh to the MCP hub (best effort, never blocks the deploy)..."
           sh mcp-link.sh --restart || echo "⚠️  dsh is not linked to the MCP hub; see the MCP tools section of self-host/infra/dsh/README.md"
-          if [ -n "${HOST:-}" ]; then
-            echo "🌐 Published at https://${DSH_SUBDOMAIN:-dsh}.$HOST - it must already be behind a Cloudflare Access policy."
+          if [ -n "${TS_TAILNET:-}" ]; then
+            echo "🔒 Tailnet only: https://dsh.$TS_TAILNET and https://litellm.$TS_TAILNET (first deploy: the sidecars need TS_AUTHKEY in Infisical)."
           else
-            echo "🔒 Loopback only (HOST is not set)."
+            echo "🔒 Loopback only (TS_TAILNET is not set)."
           fi
           echo "✅ dsh deployed. Launch link: cd $TARGET && sh link.sh"
           '

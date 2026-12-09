@@ -1,3 +1,25 @@
+# Shared by the Tailscale sidecars below (hindsight's compose uses the same shape). Userspace networking, so no
+# capabilities and no /dev/net/tun. TS_AUTHKEY (Infisical, prod) is only needed the first time: after that the
+# device's identity lives in its state volume, so an empty value at a later deploy changes nothing.
+x-tailscale-env: &tailscale-env
+  TS_AUTHKEY: ${TS_AUTHKEY:-}
+  TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+  TS_STATE_DIR: /var/lib/tailscale
+  TS_USERSPACE: "true"
+  TS_SERVE_CONFIG: /config/serve.json
+x-tailscale: &tailscale
+  image: tailscale/tailscale:v1.106.4
+  restart: unless-stopped
+  # Not read_only: Compose cannot mount an inline config (the serve.json below) into a read-only container.
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 64
+  mem_limit: 128m
+  networks:
+    - edge
+
 services:
   dsh:
     build: .
@@ -9,7 +31,8 @@ services:
       # Placeholders only: the real keys live in the gateway, where the agent cannot read them.
       OPENROUTER_API_KEY: gateway-managed
       ANTHROPIC_API_KEY: gateway-managed
-      DSH_TRUSTED_HOSTS: ${HOST:+${DSH_SUBDOMAIN:-dsh}.${HOST}}
+      # The Tailscale name the browser opens (dsh.<tailnet>.ts.net). dsh's /api fence refuses any other Host but loopback.
+      DSH_TRUSTED_HOSTS: ${TS_TAILNET:+dsh.${TS_TAILNET}}
       DSH_TELEMETRY_MODE: DISABLED
       # The root filesystem is read-only, so the image's default home (/home/node) cannot be written to. dsh's workspace
       # picker starts in $HOME, and git/npm write their dotfiles and caches there, so point it at the writable workspace
@@ -52,16 +75,6 @@ services:
       ANTHROPIC_UPSTREAM: ${ANTHROPIC_UPSTREAM:-}
     ports:
       - "127.0.0.1:${DSH_PORT:-3080}:3081"
-    labels:
-      # Empty while HOST is unset, and cloudflared-sync.sh skips a container missing either label, so
-      # nothing is published until HOST is set. Create the Cloudflare Access policy for the hostname first.
-      - cloudflare.tunnel.hostname=${HOST:+${DSH_SUBDOMAIN:-dsh}.${HOST}}
-      - cloudflare.tunnel.port=${DSH_PORT:-3080}
-      # Optional origin check: with BOTH set, cloudflared rejects any request that lacks a valid Cloudflare
-      # Access token for this application (see cloudflared-sync.sh). Set both or neither: a half-set pair
-      # leaves the hostname unrouted rather than silently skipping the check.
-      - cloudflare.tunnel.access-aud=${DSH_ACCESS_AUD:-}
-      - cloudflare.tunnel.access-team=${CF_ACCESS_TEAM:-}
     tmpfs:
       - /tmp
     read_only: true
@@ -124,18 +137,9 @@ services:
       # timeout field. LiteLLM has no upper cap, but a call that goes through the Cloudflare tunnel (Hindsight does) is
       # also bound by Cloudflare's own 125 second origin timeout. dsh's MCP client has a separate 60 second limit.
       LITELLM_MCP_CLIENT_TIMEOUT: "${LITELLM_MCP_CLIENT_TIMEOUT:-300}"
-      # The public origin the hub is opened from. Cloudflare ends TLS, so the container only sees http and would reject the
-      # https redirect of an OAuth sign-in (Atlassian, Slack) as an origin mismatch. Empty while the UI is not published.
-      PROXY_BASE_URL: "${LITELLM_ACCESS_AUD:+${HOST:+https://${LITELLM_SUBDOMAIN:-litellm}.${HOST}}}"
-    labels:
-      # Publishes the admin UI (and the hub's /mcp, behind the same gate) at <LITELLM_SUBDOMAIN or litellm>.<HOST>. The
-      # hostname stays empty, so nothing is routed, until LITELLM_ACCESS_AUD (the Cloudflare Access application's
-      # Audience tag) is set: create the Access application first. With the AUD tag and CF_ACCESS_TEAM both set,
-      # cloudflared itself rejects any request that lacks a valid Access token (see cloudflared-sync.sh).
-      - cloudflare.tunnel.hostname=${LITELLM_ACCESS_AUD:+${HOST:+${LITELLM_SUBDOMAIN:-litellm}.${HOST}}}
-      - cloudflare.tunnel.port=${LITELLM_PORT:-4010}
-      - cloudflare.tunnel.access-aud=${LITELLM_ACCESS_AUD:-}
-      - cloudflare.tunnel.access-team=${CF_ACCESS_TEAM:-}
+      # The origin the hub is opened from (its Tailscale name). Tailscale Serve ends TLS, so the container only sees http
+      # and would reject the https redirect of an OAuth sign-in (Atlassian, Slack) as an origin mismatch.
+      PROXY_BASE_URL: "${TS_TAILNET:+https://litellm.${TS_TAILNET}}"
     ports:
       # Loopback only: the admin UI is at http://localhost:${LITELLM_PORT:-4010}/ui (user admin, password is the master key).
       - "127.0.0.1:${LITELLM_PORT:-4010}:4000"
@@ -190,6 +194,31 @@ services:
     networks:
       - edge
 
+  # Private access over Tailscale (ADR 005): each sidecar joins your tailnet as its own device (dsh.<tailnet>.ts.net,
+  # litellm.<tailnet>.ts.net) and serves HTTPS to tailnet devices only, proxying to the service by its compose name.
+  # Nothing here is on the public internet. They sit on edge only, so dsh (sandbox) cannot reach them.
+  ts-dsh:
+    <<: *tailscale
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: dsh
+    volumes:
+      - ts_dsh_state:/var/lib/tailscale
+    configs:
+      - source: serve-dsh
+        target: /config/serve.json
+
+  ts-litellm:
+    <<: *tailscale
+    environment:
+      <<: *tailscale-env
+      TS_HOSTNAME: litellm
+    volumes:
+      - ts_litellm_state:/var/lib/tailscale
+    configs:
+      - source: serve-litellm
+        target: /config/serve.json
+
   litellm-db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -219,3 +248,17 @@ networks:
 volumes:
   dsh_home:
   litellm_db_data:
+  ts_dsh_state:
+  ts_litellm_state:
+
+# Tailscale Serve config, one per sidecar. $${TS_CERT_DOMAIN} reaches the container as ${TS_CERT_DOMAIN}, which
+# tailscale's containerboot fills in with the device's own name. No AllowFunnel: nothing is exposed to the internet.
+configs:
+  serve-dsh:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://gateway:3081"}}}}}
+  serve-litellm:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://litellm:4000"}}}}}

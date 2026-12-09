@@ -14,6 +14,7 @@ Interactive version: [`dsh-stack-trust-zones.html`](../../../docs/diagrams/dsh-s
 | `gateway` | `systems-playground-dsh-gateway` | nginx. The sole published port (`127.0.0.1:3080`). Relays the UI to `dsh`, and is dsh's LLM endpoint: it injects the real OpenRouter/Anthropic key, verifies the upstream certificate, and forwards only the chat and models endpoints. |
 | `litellm`, `litellm-db` | `ghcr.io/berriai/litellm` (pinned), `postgres:16-alpine` | The MCP hub (see [MCP tools](#mcp-tools-litellm-hub)). Holds the tokens for tools like GitHub; dsh holds one scoped key. The admin UI is loopback only. |
 | `egress` | `systems-playground-dsh-egress` | squid. The agent's only route to the public internet (ports 80/443, for web, git and npm). Refuses loopback, RFC 1918, link-local and CGNAT destinations: the host, the LAN, every other stack's published ports. |
+| `ts-dsh`, `ts-litellm` | `tailscale/tailscale` (pinned) | Tailscale sidecars: serve dsh and the LiteLLM UI over HTTPS to your tailnet only (see [Reaching it from your devices](#reaching-it-from-your-devices-tailscale)). Userspace networking, no capabilities, on `edge` only. |
 
 **Why the split.** A process running as the same user can read another's environment from `/proc`, so any key placed in `dsh` is readable by the agent, even though dsh scrubs credential-named variables for the commands it spawns. Keys therefore live only in the gateway. And a normal container can reach every service published on the host, so `dsh` sits on a network with no route out at all. Model-authored scripts that ignore the proxy variables simply have no route.
 
@@ -35,26 +36,34 @@ Open the launch URL once per browser; it is exchanged for a 30-day session cooki
 - **Manual runs on the host** need the same environment. Use the workflow (or `infisical run -- docker compose up -d`); a bare `docker compose up -d` there blanks the keys.
 - **Backups.** `wsl-backup.sh` discovers services by that same glob, so `dsh_home` (settings, session history) is not backed up.
 
-## Going public (Cloudflare Access first)
+## Reaching it from your devices (Tailscale)
 
-Nothing is published until the `HOST` repository variable (your domain, e.g. `example.com`) is set, and dsh's hostname is `<DSH_SUBDOMAIN or dsh>.<HOST>`. Because setting `HOST` is what publishes it, do these in order:
+dsh and the LiteLLM admin UI are never on the public internet. Each has a Tailscale sidecar (`ts-dsh`, `ts-litellm`) that joins your tailnet as its own device and serves HTTPS only to devices signed in to your tailnet: `https://dsh.<tailnet>.ts.net` and `https://litellm.<tailnet>.ts.net`. The reasoning is in [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md). Until `TS_TAILNET` is set, both stay on the host loopback only.
 
-1. **A login method.** Cloudflare dashboard → Zero Trust → Integrations → Identity providers. If *One-time PIN* is not listed, add it (new accounts no longer get it automatically).
-2. **A policy (who may enter).** Zero Trust → Access controls → Policies → Add a policy. Action *Allow*, session duration 24 hours (deliberately shorter than dsh's 30-day cookie), *Include* your own email address only. Never add a *Bypass* policy.
-3. **An application (what it protects).** Zero Trust → Access controls → Applications → Create new application → Self-hosted and private → Add public hostname. Domain `<HOST>`, subdomain `dsh`, no path. Attach the policy, enable *One-time PIN*, set the session duration, Create.
-4. **HTTPS.** In the zone: SSL/TLS → Edge Certificates → *Always Use HTTPS*. dsh's cookie has no `Secure` flag, so it must only ever travel over HTTPS. This setting is zone-wide.
-5. **Publish.** GitHub → Settings → Secrets and variables → Actions → *Variables* tab → set `HOST`, then run *Deploy Infra - dsh*. Within about 30 seconds `cloudflared-sync.sh` adds the route and the DNS record from the container label.
-6. **Verify from outside.** An unauthenticated request must be redirected to your team's `cloudflareaccess.com` login, never reach dsh:
+One-time setup (it also covers Hindsight's `memory-ui` sidecar):
 
-```bash
-curl -sI https://dsh.<HOST>/ | grep -i -E "^HTTP|^location"
+1. **Account and devices.** Sign up at tailscale.com (the free Personal plan is enough) with Google or GitHub, using that account's two-step verification. Install the client on each device you will use and sign in.
+2. **Names and certificates.** Admin console → DNS: turn on *MagicDNS* and *HTTPS Certificates*. Note the tailnet DNS name shown there (e.g. `tail1234.ts.net`).
+3. **Policy.** Admin console → Access controls. Declare the tag and let only your own devices reach it, on 443 only. Replace the default allow-all with something like:
+
+```json
+{
+  "tagOwners": { "tag:selfhost": ["autogroup:admin"] },
+  "grants": [
+    { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+    { "src": ["autogroup:member"], "dst": ["tag:selfhost"], "ip": ["tcp:443"] }
+  ]
+}
 ```
 
-7. **Optional: make the tunnel verify Access too.** Access stamps every request it lets through with a signed token. Without this step nothing behind it checks the stamp, so if the Access application were deleted or mis-scoped, dsh's own cookie would be the only gate left. With it, `cloudflared` itself returns 403 for any request that lacks a valid token for this application.
-   1. Copy the application's **Audience (AUD) tag**: Access controls → Applications → *Configure* on the dsh app → *Additional settings*. It is an identifier, not a secret.
-   2. Set two more repository variables (both or neither): `CF_ACCESS_TEAM` (the `<team>` in `<team>.cloudflareaccess.com`) and `DSH_ACCESS_AUD` (the tag). Re-run *Deploy Infra - dsh*.
-   3. `cloudflared-sync.sh` (deploy *Deploy Infra - Scripts* first if it has not run since this change) adds an `originRequest.access` block for the hostname. It validates the regenerated config with `cloudflared tunnel ingress validate` before installing it and keeps the old one if that fails. A half-set pair leaves the hostname unrouted with a warning in `~/infra/logs/cloudflared-sync.log`, rather than silently skipping the check.
-   4. Check: `grep -B2 -A6 originRequest ~/.cloudflared/config.yml` shows the block, and signing in through Access still works. A request that bypasses Access can't be produced from outside to test the rejection; that part rests on cloudflared's own behaviour.
+   Tagged devices get no rule as a source, so the sidecars cannot open connections to your devices.
+4. **Auth key.** Admin console (`login.tailscale.com/admin`) → Settings → Keys → *Generate auth key*: reusable, not ephemeral, pre-approved, tagged `tag:selfhost`, longest expiry (90 days). In Infisical (`prod`) set `TS_AUTHKEY` to it as-is. The key is used only the first time a sidecar joins; after that its identity is in its state volume, so expiry only matters if a state volume is lost (then generate a new key). For a key that never expires, use an OAuth client instead (Settings → OAuth clients, scope *Auth Keys: write*, tag `tag:selfhost`) and set `TS_AUTHKEY` to `<client secret>?ephemeral=false&preauthorized=true`.
+5. **Tailnet name.** GitHub → Settings → Secrets and variables → Actions → *Variables*: set `TS_TAILNET` to the name from step 2, then run *Deploy Infra - dsh*. The devices `dsh` and `litellm` appear in the admin console.
+6. **Verify.** From a tailnet device, `curl -s -o /dev/null -w "%{http_code}
+" https://dsh.<tailnet>.ts.net/` gives `401` (dsh's own cookie gate). From a device that is not on the tailnet the name does not resolve at all.
+7. **Clean up the old public route.** The sync script does not delete DNS records or Access applications. In Cloudflare: delete the `dsh`, `litellm` and `memory-ui` DNS records and their Access applications. In GitHub: delete the `CF_ACCESS_TEAM`, `DSH_ACCESS_AUD`, `LITELLM_ACCESS_AUD`, `HINDSIGHT_UI_ACCESS_AUD`, `DSH_SUBDOMAIN`, `LITELLM_SUBDOMAIN` and `HINDSIGHT_UI_SUBDOMAIN` variables. `HOST` stays: the public services still use it.
+
+dsh trusts the Host `dsh.<TS_TAILNET>` (`DSH_TRUSTED_HOSTS`) and its cookie is bound to it, so open dsh by that name. Not yet checked against a real tailnet: that Serve passes the browser's Host through to dsh (if it does not, dsh answers `403` on `/api`).
 
 ## Getting a launch link
 
@@ -66,10 +75,10 @@ dsh generates a new launch URL every time it starts (it is reusable until the ne
 wsl -e bash -c "cd ~/infra/dsh && sh link.sh"
 ```
 
-  It prints the public `https://` link when the stack is published, otherwise the loopback one. `sh link.sh local` forces the loopback link.
-- **From anywhere (GitHub or Discord):** run the *dsh - Send Launch Link* workflow (Actions → Run workflow, from the website or mobile app). The link is posted to a private Discord channel and masked in the public run log. When dsh is published the message carries two links with the same token: the public one for any device, and a loopback one (`http://127.0.0.1:…`) that only works in a browser on the host machine, as the fallback for model and settings editing. It needs a Discord webhook URL stored in Infisical as `DSH_LINK_WEBHOOK_URL`.
+  It prints the Tailscale `https://dsh.<tailnet>.ts.net` link when `TS_TAILNET` is set, otherwise the loopback one. `sh link.sh local` forces the loopback link.
+- **From anywhere (GitHub or Discord):** run the *dsh - Send Launch Link* workflow (Actions → Run workflow, from the website or mobile app). The link is posted to a private Discord channel and masked in the public run log. When `TS_TAILNET` is set the message carries two links with the same token: the Tailscale one for any device on your tailnet, and a loopback one (`http://127.0.0.1:…`) that only works in a browser on the host machine, as the fallback for model and settings editing. It needs a Discord webhook URL stored in Infisical as `DSH_LINK_WEBHOOK_URL`.
 
-Either way the link is a credential. It is useless without also passing Access, and it stops working when dsh next restarts (until then it can be reused), so keep the Discord channel private.
+Either way the link is a credential. It is useless on a device that is not on your tailnet, and it stops working when dsh next restarts (until then it can be reused), so keep the Discord channel private.
 
 ## MCP tools (LiteLLM hub)
 
@@ -77,7 +86,7 @@ dsh's own MCP client is installed but ships with no servers. Rather than putting
 
 **Before the next deploy**, add three secrets to Infisical (`prod`); the deploy fails without them: `LITELLM_MASTER_KEY` and `LITELLM_SALT_KEY` (both `sk-` plus `openssl rand -hex 32`) and `LITELLM_DB_PASSWORD`. The salt key encrypts the tokens stored in the database, so keep a copy: changing it makes them unreadable.
 
-**Admin UI.** `http://localhost:4010/ui` on the host (user `admin`, password is the master key); from another machine use an SSH tunnel to `127.0.0.1:4010`. It is never routed through the tunnel.
+**Admin UI.** `http://localhost:4010/ui` on the host (user `admin`, password is the master key); from your other devices `https://litellm.<tailnet>.ts.net/ui` (see below). It is never routed through the Cloudflare tunnel.
 
 **Sign-in.** Out of the box the UI accepts the shared master key as a password. Once you have created your own admin account (Users, then invite, and set its password through the invitation link), switch that shared login off. It is stored in the database, so it survives restarts, and the master key keeps working as an API key. Run on the host, after `infisical login` and `infisical init` once in this directory:
 
@@ -112,14 +121,9 @@ The key has tool search switched on, so dsh sees four small tools (`mcp_tool_sea
 
 **Grafana through the hub.** The `mcp-grafana` service runs Grafana's official MCP server as a read-only network service (`--disable-write`, which also removes the raw-SQL tools), on the edge network only so dsh cannot reach it directly. It needs two secrets in Infisical (`prod`), and the deploy fails without them: `GRAFANA_SERVICE_ACCOUNT_TOKEN`, a token for a **Viewer** service account (Grafana, Administration, Users and access, Service accounts) so Grafana itself refuses writes, and `MCP_GRAFANA_SERVER_TOKEN`, a random value (`openssl rand -hex 32`) that the hub presents to it. Then register it in the hub: name `grafana_personal`, URL `http://mcp-grafana:8000/mcp`, authentication bearer token set to `MCP_GRAFANA_SERVER_TOKEN`, and limit the tools per key as you do for the others. It reaches Grafana at `http://host.docker.internal:3030` (the observability stack's published port); override with `GRAFANA_MCP_URL`. Checked on a scratch network with fake tokens: 401 without or with a wrong token, 200 with the right one, 62 tools, no write tools, usage reporting to Grafana Labs switched off. Not checked against your real Grafana with a real token.
 
-**Publishing the admin UI** at `litellm.<HOST>` (or `LITELLM_SUBDOMAIN`). It is a full admin console, so it is routed only behind its own Cloudflare Access application, exactly like dsh: the hostname label stays empty until `LITELLM_ACCESS_AUD` is set, and with the AUD tag and `CF_ACCESS_TEAM` both set `cloudflared` rejects any request without a valid Access token. The tunnel carries the whole hub, so the hub's `/mcp` and API paths are behind the same gate. dsh itself still talks to the hub over the internal network.
+**The admin UI on your other devices** is at `https://litellm.<tailnet>.ts.net/ui`, served by the `ts-litellm` sidecar to your tailnet only (setup in [Reaching it from your devices](#reaching-it-from-your-devices-tailscale)). The sidecar carries the whole hub, so the hub's `/mcp` and API paths are reachable from your tailnet too, still behind the hub's own keys. dsh itself talks to the hub over the internal network.
 
-1. Zero Trust, Access controls, Applications, Create new application, Self-hosted and private, add public hostname: your domain, subdomain `litellm`, no path. Attach your *Allow* policy (your email only, never *Bypass*) and enable *One-time PIN*.
-2. Copy the application's Audience (AUD) tag (Configure, then Additional settings).
-3. GitHub, Settings, Secrets and variables, Actions, *Variables*: set `LITELLM_ACCESS_AUD` to the tag (`HOST` and `CF_ACCESS_TEAM` are already set for dsh), then run *Deploy Infra - dsh*.
-4. Check from outside: `curl -sI https://litellm.<HOST>/` must redirect to `cloudflareaccess.com`, never serve the UI.
-
-**OAuth sign-in for tool servers (Atlassian, Slack).** These sign in through a browser, and the hub rejects the redirect unless it knows its own public origin: Cloudflare ends TLS, so inside the container the hub only sees http. The compose file therefore sets `PROXY_BASE_URL` to `https://<LITELLM_SUBDOMAIN or litellm>.<HOST>` whenever the UI is published (`LITELLM_ACCESS_AUD` set), and leaves it empty otherwise. Always open the hub from that same public address when you click Connect. Checked on a scratch hub: the OAuth issuer follows the variable, and an unpublished hub is unchanged. Not yet checked with a real Atlassian sign-in.
+**OAuth sign-in for tool servers (Atlassian, Slack).** These sign in through a browser, and the hub rejects the redirect unless it knows its own origin: Tailscale Serve ends TLS, so inside the container the hub only sees http. The compose file therefore sets `PROXY_BASE_URL` to `https://litellm.<TS_TAILNET>` when `TS_TAILNET` is set. Always open the hub from that address when you click Connect. The redirect happens in your browser, which is on the tailnet, so the provider never has to reach the hub. Not yet checked with a real Atlassian sign-in on the Tailscale name.
 
 Known gaps: the database (`litellm_db_data`) is not backed up, same as `dsh_home`; the hub uses about 650 MB of memory; LiteLLM is pinned and updates are manual.
 
@@ -127,15 +131,15 @@ Known gaps: the database (`litellm_db_data`) is not backed up, same as `dsh_home
 
 - Every `/api` call needs a signed `HttpOnly; SameSite=Strict` cookie, minted by exchanging the launch token. The token rotates on every start and is accepted only at `GET /?token=`, not on API paths and not as a bearer.
 - The cookie is bound to the hostname it was minted for and has no `Secure` flag. It is a bearer for 30 days: anyone holding it has a shell in the container.
-- `/api` enforces a Host/Origin fence: loopback or `DSH_TRUSTED_HOSTS` (set from `HOST`) only; anything else gets 403.
+- `/api` enforces a Host/Origin fence: loopback or `DSH_TRUSTED_HOSTS` (`dsh.<TS_TAILNET>`) only; anything else gets 403.
 - dsh refuses `--host 0.0.0.0`; `entrypoint.sh` forwards its port and the gateway is the only thing published.
 - Revoke every session by deleting the `client-connection/browser-session` record in `.credentials.yaml` (in the `dsh_home` volume) and restarting.
 
 ## Editing models and settings from a public hostname
 
-Upstream dsh enables host settings (Settings → Models, the provider directory, General) only when the page's own hostname is loopback. On a public hostname such as `dsh.<HOST>` it shows *Loading the provider directory failed: settings are unavailable in this browser*, and models cannot be created or edited. The restriction is in the browser client only; the server has no such check.
+Upstream dsh enables host settings (Settings → Models, the provider directory, General) only when the page's own hostname is loopback. On a non-loopback hostname such as `dsh.<tailnet>.ts.net` it shows *Loading the provider directory failed: settings are unavailable in this browser*, and models cannot be created or edited. The restriction is in the browser client only; the server has no such check.
 
-The image therefore patches those two client-side checks at build time (`patch-remote-settings.js`, run from the `Dockerfile`). Checked against a non-loopback hostname: the unpatched image reproduces the error, the patched one loads Settings → Models with the seeded providers, and a settings change made from that page is written to `settings.yaml`. Every request still has to pass Cloudflare Access, the trusted-host fence and dsh's session cookie, and the agent can already edit `settings.yaml` itself (same user, writable volume), so this removes no protection.
+The image therefore patches those two client-side checks at build time (`patch-remote-settings.js`, run from the `Dockerfile`). Checked against a non-loopback hostname: the unpatched image reproduces the error, the patched one loads Settings → Models with the seeded providers, and a settings change made from that page is written to `settings.yaml`. Every request still has to come from your tailnet, pass the trusted-host fence and dsh's session cookie, and the agent can already edit `settings.yaml` itself (same user, writable volume), so this removes no protection.
 
 - **On a dsh upgrade** the patch fails the image build unless each expected line is present exactly once. Then review the new upstream code and update the script, or drop the patch if upstream has lifted the restriction.
 - **Fallback if it ever stops working:** the loopback link. `sh link.sh local` prints it (from Windows: `wsl -e bash -c "cd ~/infra/dsh && sh link.sh local"`), and the *dsh - Send Launch Link* workflow includes it in the Discord message. Open it in a browser on the host machine. Settings are stored in the `dsh_home` volume, so they apply to every browser.

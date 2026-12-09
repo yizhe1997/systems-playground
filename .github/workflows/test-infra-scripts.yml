@@ -57,7 +57,7 @@ jobs:
       - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-infra-backup-restore.bats
 
   cloudflared-sync:
-    name: infra cloudflared-sync.sh (labels, Access origin check, config validation)
+    name: infra cloudflared-sync.sh (labels, retired-label refusal, config validation)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

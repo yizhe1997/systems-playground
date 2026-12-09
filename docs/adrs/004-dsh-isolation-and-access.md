@@ -1,7 +1,7 @@
 # ADR 004: Running an Agent Harness (dsh): Isolation, Key Custody and Access
 
 **Date:** 2026-09-20
-**Status:** Accepted
+**Status:** Accepted. The access layer (rule 4, the Cloudflare Access setup and its origin check) is superseded by [ADR 005](./005-tailscale-for-owner-only-services.md): dsh is now reached over Tailscale. Isolation and key custody stand.
 
 ### Context
 [DeepSeek Harness (`dsh`)](https://github.com/deepseek-ai/deepseek-harness) is a developer-preview agent that runs model-generated shell commands. Hosting it as infra (`self-host/infra/dsh/`) means giving a piece of software that can be steered by prompt injection three things: a shell, model-provider API keys, and a network position on a host that also runs Infisical, the image registry, n8n and the portfolio. It also has to be reachable from any of the owner's devices, not only the host.

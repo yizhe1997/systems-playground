@@ -1,14 +1,11 @@
 #!/usr/bin/env bats
-# Test for self-host/infra/scripts/cloudflared-sync.sh, focused on the optional Cloudflare Access
-# origin check (cloudflare.tunnel.access-aud / access-team labels) and the pre-flight validation
-# that guards the live config. Runs identically locally (`make test-infra`) and in CI
+# Test for self-host/infra/scripts/cloudflared-sync.sh: the rules it writes from container labels,
+# its refusal of bad or retired labels, and the pre-flight validation that guards the live config. Runs identically locally (`make test-infra`) and in CI
 # (.github/workflows/test-infra-scripts.yml). Needs only bash and the bats-core submodule: docker,
 # cloudflared and pkill are stubs on PATH, and the script runs one sync cycle
 # (CLOUDFLARED_SYNC_ONCE=true) against a throwaway config in $BATS_TEST_TMPDIR. The real
 # cloudflared.service cgroup is never read (CLOUDFLARED_CGROUP points at a missing file), so the
 # script's restart path falls through to the stubbed pkill and can't touch a real process.
-
-AUD=5cdf9201f910f9ab5a8935257f90d0481fdb68c386bacfd0c411d36ea2bc41e1
 
 setup() {
   REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/../.." && pwd)"
@@ -68,61 +65,28 @@ container() { # container <id> <label=value>...
 
 sync() { bash "$REPO_ROOT/self-host/infra/scripts/cloudflared-sync.sh"; }
 
-@test "no access labels: plain hostname/service rule, no originRequest" {
+@test "plain labels: hostname/service rule before the catch-all" {
   container c1 cloudflare.tunnel.hostname=a.example.test cloudflare.tunnel.port=8080
-  run sync
-  [ "$status" -eq 0 ]
-  grep -q '  - hostname: a.example.test' "$T/cf/config.yml"
-  grep -q 'service: http://localhost:8080' "$T/cf/config.yml"
-  ! grep -q originRequest "$T/cf/config.yml"
-}
-
-@test "both access labels: originRequest.access block with team and AUD" {
-  container c1 cloudflare.tunnel.hostname=dsh.example.test cloudflare.tunnel.port=3080 \
-    cloudflare.tunnel.access-aud=$AUD cloudflare.tunnel.access-team=yizhechin
   run sync
   [ "$status" -eq 0 ]
   run cat "$T/cf/config.yml"
-  [[ "$output" == *"  - hostname: dsh.example.test
-    service: http://localhost:3080
-    originRequest:
-      access:
-        required: true
-        teamName: yizhechin
-        audTag:
-          - $AUD
+  [[ "$output" == *"  - hostname: a.example.test
+    service: http://localhost:8080
 "* ]]
-  # the catch-all rule must still be last
   [[ "$output" == *"  - service: http_status:404" ]]
 }
 
-@test "the check applies only to the labelled container, not its neighbours" {
+@test "retired access labels: that hostname is not routed, its neighbours still are" {
   container c1 cloudflare.tunnel.hostname=a.example.test cloudflare.tunnel.port=8080
   container c2 cloudflare.tunnel.hostname=dsh.example.test cloudflare.tunnel.port=3080 \
-    cloudflare.tunnel.access-aud=$AUD cloudflare.tunnel.access-team=yizhechin
+    cloudflare.tunnel.access-aud=5cdf9201f910f9ab5a8935257f90d0481fdb68c386bacfd0c411d36ea2bc41e1
+  container c3 cloudflare.tunnel.hostname=ui.example.test cloudflare.tunnel.port=9999 \
+    cloudflare.tunnel.access-team=yizhechin
   run sync
   [ "$status" -eq 0 ]
-  [ "$(grep -c originRequest "$T/cf/config.yml")" -eq 1 ]
-  [ "$(grep -c 'hostname:' "$T/cf/config.yml")" -eq 2 ]
-}
-
-@test "only one access label: hostname is not routed and a warning is emitted" {
-  container c1 cloudflare.tunnel.hostname=dsh.example.test cloudflare.tunnel.port=3080 \
-    cloudflare.tunnel.access-aud=$AUD
-  run sync
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"must BOTH be set"* ]]
-  ! grep -q 'dsh.example.test' "$T/cf/config.yml"
-}
-
-@test "malformed values (wrong AUD length, injection attempt) are refused, not written to config" {
-  container c1 cloudflare.tunnel.hostname=dsh.example.test cloudflare.tunnel.port=3080 \
-    cloudflare.tunnel.access-aud=abc123 cloudflare.tunnel.access-team=yizhechin
-  container c2 cloudflare.tunnel.hostname=b.example.test cloudflare.tunnel.port=3081 \
-    cloudflare.tunnel.access-aud=$AUD 'cloudflare.tunnel.access-team=x; rm -rf /'
-  run sync
-  [ "$status" -eq 0 ]
-  ! grep -q -E 'dsh.example.test|b.example.test|rm -rf' "$T/cf/config.yml"
+  [[ "$output" == *"are retired"* ]]
+  grep -q 'a.example.test' "$T/cf/config.yml"
+  ! grep -q -E 'dsh.example.test|ui.example.test' "$T/cf/config.yml"
 }
 
 @test "a config that fails cloudflared's validation is not installed and cloudflared is not restarted" {

@@ -58,9 +58,9 @@ jobs:
           echo "::add-mask::$LOCAL"
           echo "::add-mask::${LINK#*token=}"
 
-          # Both links carry the same token. The public one is for any device; the loopback one only works in a
-          # browser on the host machine itself (127.0.0.1), and is the fallback for anything the public page cannot
-          # do. When dsh is not published the two are identical, so it is sent once.
+          # Both links carry the same token. The Tailscale one (dsh.<tailnet>.ts.net) works on any device signed in to
+          # your tailnet; the loopback one only in a browser on the host machine itself (127.0.0.1). When TS_TAILNET is
+          # not set the two are identical, so it is sent once.
           MSG="dsh launch link (open it once per browser; anyone with it can sign in until dsh next restarts): $LINK"
           if [ "$LOCAL" != "$LINK" ]; then
             MSG="$MSG\nLoopback link, for a browser on the host machine only: $LOCAL"

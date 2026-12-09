@@ -5,20 +5,17 @@
 # becomes "add two labels to its docker-compose.yml" instead of hand-editing config.yml AND
 # separately visiting Cloudflare's dashboard to add a DNS record.
 #
-# Optional origin check: a container that ALSO carries cloudflare.tunnel.access-aud (the Access
-# application's Audience tag) and cloudflare.tunnel.access-team (the team name, the <team> in
-# <team>.cloudflareaccess.com) gets an originRequest.access block, so cloudflared itself rejects
-# any request that lacks a valid Cloudflare Access token instead of relying on Access alone. Both
-# labels or neither: a half-set or malformed pair is refused (the hostname is left unrouted and a
-# warning logged), never silently published without the check the owner asked for. Every regenerated
-# config is checked with `cloudflared tunnel ingress validate` before it replaces the live one, so a
-# bad block can't take every published site down with it.
+# Owner-only services are not published here at all: they are served over Tailscale (ADR 005). A
+# container that still carries the retired cloudflare.tunnel.access-aud / access-team labels is
+# refused (left unrouted, warning logged) rather than published without the Access check it was
+# written to expect. Every regenerated config is checked with `cloudflared tunnel ingress validate`
+# before it replaces the live one, so a bad block can't take every published site down with it.
 #
 # Optional path block: cloudflare.tunnel.block-paths=<regex> (e.g. ^/metrics) adds a rule for the
 # same hostname with that path and `service: http_status:404`, placed BEFORE the normal rule, so
 # cloudflared answers 404 for those paths without ever reaching the container. The path stays
 # reachable on the host itself (e.g. for a local Prometheus scrape). The value must start with ^/
-# and use only URL-path and regex characters; anything else is refused like a bad access pair.
+# and use only URL-path and regex characters; anything else is refused (hostname left unrouted).
 #
 # Polls rather than streams `docker events`, matching this repo's existing house style for
 # retry/health-check loops (see wsl-startup.sh's Infisical/registry polling) - simpler, and
@@ -48,29 +45,21 @@ log() { printf '[*] %s\n' "$1" | tee -a "$LOGFILE"; }
 BEGIN_MARKER="# BEGIN cloudflared-sync managed block - do not edit by hand, see self-host/infra/scripts/cloudflared-sync.sh"
 END_MARKER="# END cloudflared-sync managed block"
 
-# One tab-separated "hostname<TAB>port<TAB>aud<TAB>team<TAB>block" line per running container that
-# has BOTH hostname and port labels set. A container missing either is skipped entirely - never guess
-# a port. aud/team are "-" when the container asks for no origin check, block is "-" when no path is
-# blocked (never empty: `read` collapses consecutive tabs). A container that sets only one of
-# them, or a value of the wrong shape (the AUD tag is 64 lowercase hex characters, the team name a
-# DNS-style label), is skipped with a warning on stderr: label values end up in config.yml, so they
-# are checked here rather than trusted, and fail closed rather than dropping the requested check.
+# One tab-separated "hostname<TAB>port<TAB>block" line per running container that has BOTH hostname
+# and port labels set. A container missing either is skipped entirely - never guess a port. block is
+# "-" when no path is blocked (never empty: `read` collapses consecutive tabs). Label values end up in
+# config.yml, so they are checked here rather than trusted, and a bad one is skipped with a warning on
+# stderr.
 labelled_services() {
   docker ps -q | while read -r cid; do
     label() { docker inspect -f "{{ index .Config.Labels \"$1\" }}" "$cid" 2>/dev/null || true; }
     hostname=$(label cloudflare.tunnel.hostname)
     port=$(label cloudflare.tunnel.port)
-    aud=$(label cloudflare.tunnel.access-aud)
-    team=$(label cloudflare.tunnel.access-team)
     block=$(label cloudflare.tunnel.block-paths)
     [ -n "$hostname" ] && [ -n "$port" ] || continue
-    if [ -n "$aud" ] || [ -n "$team" ]; then
-      if ! [[ "$aud" =~ ^[0-9a-f]{64}$ ]] || ! [[ "$team" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
-        printf '[!] %s: cloudflare.tunnel.access-aud / access-team must BOTH be set (64-char hex AUD tag, team name); not routing this hostname until fixed.\n' "$hostname" >&2
-        continue
-      fi
-    else
-      aud="-"; team="-"
+    if [ -n "$(label cloudflare.tunnel.access-aud)$(label cloudflare.tunnel.access-team)" ]; then
+      printf '[!] %s: cloudflare.tunnel.access-aud / access-team are retired (owner-only services use Tailscale, ADR 005); not routing this hostname. Redeploy the stack.\n' "$hostname" >&2
+      continue
     fi
     if [ -n "$block" ]; then
       if ! [[ "$block" =~ ^\^/[A-Za-z0-9/._~|()^\$*+?-]*$ ]]; then
@@ -80,7 +69,7 @@ labelled_services() {
     else
       block="-"
     fi
-    printf '%s\t%s\t%s\t%s\t%s\n' "$hostname" "$port" "$aud" "$team" "$block"
+    printf '%s\t%s\t%s\n' "$hostname" "$port" "$block"
   done
 }
 
@@ -113,14 +102,11 @@ sync_once() {
   fi
 
   local new_block current_block
-  new_block=$(labelled_services | while IFS=$'\t' read -r hostname port aud team block; do
+  new_block=$(labelled_services | while IFS=$'\t' read -r hostname port block; do
     if [ "$block" != "-" ]; then
       printf "  - hostname: %s\n    path: '%s'\n    service: http_status:404\n" "$hostname" "$block"
     fi
     printf '  - hostname: %s\n    service: http://localhost:%s\n' "$hostname" "$port"
-    if [ "$aud" != "-" ]; then
-      printf '    originRequest:\n      access:\n        required: true\n        teamName: %s\n        audTag:\n          - %s\n' "$team" "$aud"
-    fi
   done)
   current_block=$(sed -n "$((begin_line + 1)),$((end_line - 1))p" "$CONFIG_FILE")
 
