@@ -32,6 +32,16 @@ echo "=== Startup $(date) ==="
 # scripts/bootstrap.sh) ordered `After=docker.service`/`Requires=docker.service`, so systemd
 # already guarantees dockerd is up before this script's first line runs.
 
+# WSL gives eth0 the smallest MTU of any Windows adapter, which is 1280 once Tailscale is installed on
+# Windows. The Tailscale sidecars' WireGuard packets (~80 bytes overhead) then no longer fit, and
+# https://*.ts.net from this PC stalls in the TLS handshake (other devices are unaffected). The Windows
+# side of the link is 1500, so restore that. ADR 005.
+eth0_mtu=$(cat /sys/class/net/eth0/mtu 2>/dev/null || echo 1500)
+if grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && [ "$eth0_mtu" -lt 1500 ]; then
+  ip link set eth0 mtu 1500 && echo "[*] eth0 MTU $eth0_mtu -> 1500 (Tailscale sidecars)" \
+    || echo "[!] Could not raise eth0 MTU from $eth0_mtu; tailnet URLs may stall from this PC"
+fi
+
 # Auto-discover infra services: any subdirectory of SCRIPT_DIR with a docker-compose.yml
 echo "[*] Discovering infra services in $SCRIPT_DIR..."
 APPS=()

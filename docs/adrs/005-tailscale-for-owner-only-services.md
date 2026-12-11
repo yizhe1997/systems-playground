@@ -36,7 +36,8 @@ dsh keeps two independent layers, as ADR 004 requires: tailnet membership (Googl
 - **Tailscale's control plane is a SaaS dependency.** It sees device metadata, not traffic. If it is down, existing connections keep working; new logins wait.
 - **Sidecars are not `read_only`.** Compose cannot mount an inline config into a read-only container. They hold no secret besides their own device key.
 - **The tailnet's default policy allows all to all.** Tighten it so only your own devices reach `tag:selfhost` on 443 and tagged devices start nothing. See the README of each stack.
-- **Not checked end to end with a real tailnet.** Checked: the sidecar starts with no capabilities and receives its serve config. Not yet checked: that Serve keeps the `Host` header dsh's fence needs, LiteLLM's OAuth redirect on the `ts.net` name, and the Hindsight UI behind Serve.
+- **Checked on the live tailnet:** all three sidecars join and get certificates; dsh `/api` answers 401, not 403, so Serve keeps the `Host` its fence needs; the Hindsight UI works behind Serve. Not yet checked: LiteLLM's OAuth redirect on the `ts.net` name.
+- **The host PC itself needs WSL's MTU raised.** WSL gives `eth0` the smallest MTU of any Windows adapter, 1280 once Tailscale is on Windows, so the sidecars' WireGuard packets stop fitting and `*.ts.net` stalls from that PC only. `wsl-startup.sh` sets it back to 1500 at boot.
 - **Diagrams of ADR 004** (`dsh-stack-trust-zones`, `dsh-new-device-login`) still show Cloudflare Access; they record that decision.
 
 ### Related
