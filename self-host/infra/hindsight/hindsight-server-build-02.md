@@ -155,7 +155,7 @@ How to read it:
 - **Why Q4 and not a 3-bit quant.** A 3-bit file would have left room for hs-decide on GPU1. The owner chose to fill the VRAM with the higher-quality Q4 now and run hs-decide on a separate third GPU later.
 - **Why MTP, and why on GPU1.** MTP's drafts are checked by the main model, so the output is the same as without it, only faster. The head reads every prompt token too, so it must be on a GPU, and making room for it by moving experts to the CPU costs more prompt speed than MTP gains. One layer moved with `-ts` was enough. See [MTP](#4-mtp).
 - **Why llama.cpp.** It supports Qwen4 at this build, serves two requests at once from VRAM, and ran each eval pass about 40 minutes faster than Strata's one slot. Strata isn't ruled out: see [Strata](#2-strata).
-- **Reasoning effort `low`.** Hindsight sends `{"chat_template_kwargs":{"reasoning_effort":"low"}}` for every operation. Build 01 and the first build 02 runs had thinking off; see [Reasoning effort](#5-reasoning-effort).
+- **Reasoning effort `low`, except consolidation.** Retain, reflect and refresh send `{"chat_template_kwargs":{"reasoning_effort":"low"}}`. Consolidation runs with thinking off, because with thinking on it sometimes thought for thousands of tokens or looped; see [Reasoning effort](#5-reasoning-effort).
 
 ## How it got here
 
@@ -282,7 +282,9 @@ One pass on the final layout, run 2026-12-13: 96/104 (all-ops 91.4) in 1 h 52 mi
 
 Failed: retain `coreference-roles`, `in-text-correction`; consolidation `cascade-to-group`, `assistant-daily-chats`; reflect `sp-approvals`, `sp-friday-deploy`; refresh pages `du-rerecorded-history-0`, `du-incident-table-0`.
 
-**Chosen: `low`** (2026-12-13), for every operation. The quality gain is worth the extra time, since retain, consolidation and refresh run in the background.
+**Chosen: `low`** (2026-12-13) for retain, reflect and refresh. The quality gain is worth the extra time, since retain and refresh run in the background.
+
+**Consolidation went back to thinking off** the same day, after it ran live. In about 90 calls on `low`, the answer was always short (300 to 500 tokens), but some calls thought for 5,000 to 11,000 tokens first, and three never finished thinking: two filled the 32k slot (about 24,000 tokens, 5.5 minutes each) and one hit the 12,000 cap below. Each failure marks that fact failed, and a runaway holds one of the two slots while retains wait. The eval gives consolidation no reason to think: 22/25 with thinking off, 23/25 on low, 20/25 on high. With thinking off, the first 93 calls had a median of 462 tokens (7 s), the longest was 3,797, and none failed. `HINDSIGHT_API_CONSOLIDATION_MAX_COMPLETION_TOKENS=12000` in `docker-compose.yml` stays as a backstop.
 
 **Low vs high, a quick check.** Before spending a full pass on `high`, six retain-sized extraction requests were sent at both levels. They used the benchmark's own extraction prompt on three ~3k and three ~5k LoCoMo chunks (4.3k to 6.6k prompt tokens), one at a time. The script is `~/build02/effort_check.py` and the log is `effort_check.log`.
 
@@ -373,7 +375,7 @@ GPU memory should match the [memory budget](#memory-budget): about 11.8 and 11.5
 | `HINDSIGHT_CONSOLIDATION_LLM_BASE_URL` | `http://<AI_SERVER_HOST>:8002/v1` | **`http://<AI_SERVER_HOST>:8001/v1`** |
 | `HINDSIGHT_CONSOLIDATION_LLM_MODEL` | `gemma-4-26b-a4b` | **`qwen4-35b-a3b`** |
 | `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` | `<GEMMA_KEY>` | **`<QWEN_KEY>`** |
-| `HINDSIGHT_CONSOLIDATION_LLM_EXTRA_BODY` | thinking off | **the same value as `HINDSIGHT_LLM_EXTRA_BODY`** |
+| `HINDSIGHT_CONSOLIDATION_LLM_EXTRA_BODY` | thinking off | **unchanged**: `{"chat_template_kwargs":{"enable_thinking":false}}` (see [Reasoning effort](#5-reasoning-effort)) |
 | `HINDSIGHT_API_DECISION_MODEL_*` (4 variables) | set | **deleted**, not left empty: the decision model is off only when they are unset |
 
 **3. Redeploy Hindsight.** Infisical changes reach the container only on a deploy. The deploy workflow runs on a push that changes the compose file, or by hand:
