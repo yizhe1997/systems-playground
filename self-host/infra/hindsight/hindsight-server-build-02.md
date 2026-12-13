@@ -101,7 +101,23 @@ Measured after loading:
 | Used | 11,817 MiB | 11,465 MiB |
 | Free, of 12,288 | about 470 MiB | about 820 MiB |
 
-System RAM: the n-gram table sits in the page cache. The process itself uses only a few GiB. With the server loaded and an eval running, about 88 GiB of the 123 GiB stayed available.
+**System RAM.** Plan on about 75 to 80 GB of the 123 GiB for the server. Two flags set most of it:
+
+| What | Where the number comes from | RAM |
+|---|---|---|
+| N-gram table (BF16) | `--ple`: the whole file is held in RAM, so it takes the file's size | about 41 GB, fixed |
+| Prompt cache | `--cache-ram 32768`, a ceiling in MiB. It starts small and grows as new prompts arrive | up to 32 GiB |
+| Everything else in llama-server | working buffers; not a setting | a few GB |
+
+That leaves about 40 GB for everything else on the box. `--cache-ram` is the only number here that is a choice: lower it, and restart the service, to free RAM. The table has to stay. If it falls out of RAM, the model reads it from disk and slows down.
+
+`free -h` shows the table under `buff/cache`, not `used`, because llama-server maps the file rather than copying it. To see what the server actually holds:
+
+```bash
+grep -E "VmRSS|RssAnon|RssFile" /proc/$(systemctl show -p MainPID --value hindsight-qwen4)/status
+```
+
+`RssFile` is the table and `RssAnon` is the server's own memory, mostly the prompt cache. On 2026-12-13, two hours in, those were 40.5 GB and 25.3 GB, with 94 GiB still `available`.
 
 ## Results
 
