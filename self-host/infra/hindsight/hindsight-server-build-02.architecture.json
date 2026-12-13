@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Hindsight server build 02",
+    "locale": "en",
+    "animation": "trace",
+    "quality_profile": "showcase",
+    "viewBox": [900, 860]
+  },
+  "components": [
+    { "id": "clients", "type": "external", "label": "MCP clients", "sublabel": "Claude Code, DeepSeek harness, any other", "pos": [40, 90], "size": [220, 64] },
+    { "id": "tunnel", "type": "security", "label": "Cloudflare Tunnel", "sublabel": "memory.<HOST>, bearer key", "pos": [340, 90], "size": [220, 64], "tag": "outbound-only" },
+    { "id": "cloudflared", "type": "cloud", "label": "cloudflared", "sublabel": "systemd service, routes from labels", "pos": [340, 270], "size": [220, 64] },
+    { "id": "hindsight", "type": "backend", "label": "Hindsight", "sublabel": "API + MCP :8888, UI :9999", "pos": [340, 430], "size": [220, 70], "tag": "1.3.0" },
+    { "id": "postgres", "type": "database", "label": "Postgres + pgvector", "sublabel": "pg16, volume postgres_data", "pos": [40, 433], "size": [210, 64] },
+    { "id": "embedder", "type": "backend", "label": "Embedder + reranker", "sublabel": "bundled in the image, CPU", "pos": [650, 433], "size": [210, 64] },
+    { "id": "qwen4", "type": "backend", "label": "Qwen4-35B-A3B Q4_K_M :8001", "sublabel": "VRAM ~22.8 GiB (both GPUs), MTP head on GPU1", "pos": [310, 660], "size": [280, 76], "tag": "retain, consolidation, reflect, refresh" },
+    { "id": "ple", "type": "database", "label": "N-gram (PLE) table", "sublabel": "BF16, RAM 41 GB, --ple", "pos": [40, 666], "size": [210, 64] },
+    { "id": "promptcache", "type": "database", "label": "Prompt cache", "sublabel": "RAM up to 32 GiB, --cache-ram", "pos": [650, 666], "size": [210, 64] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "Cloudflare edge", "wraps": ["tunnel"] },
+    { "kind": "region", "label": "Ubuntu server", "wraps": ["cloudflared", "hindsight", "postgres", "embedder"] },
+    { "kind": "region", "label": "AI server: 2x 12 GB GPUs (VRAM), 128 GB RAM", "wraps": ["qwen4", "ple", "promptcache"] }
+  ],
+  "connections": [
+    { "id": "mcp-https", "from": "clients", "to": "tunnel", "label": "HTTPS, bearer key", "variant": "emphasis", "labelAt": [300, 168] },
+    { "id": "tunnel-route", "from": "tunnel", "to": "cloudflared", "label": "tunnel to host", "labelAt": [450, 212] },
+    { "id": "to-hindsight", "from": "cloudflared", "to": "hindsight", "label": "loopback :8888", "labelAt": [450, 382] },
+    { "id": "sql", "from": "hindsight", "to": "postgres", "label": "SQL" },
+    { "id": "embed", "from": "hindsight", "to": "embedder", "label": "embed, rerank" },
+    { "id": "llm-calls", "from": "hindsight", "to": "qwen4", "label": "retain, consolidate, reflect, refresh", "variant": "emphasis", "labelAt": [450, 580] },
+    { "id": "ngram-lookups", "from": "qwen4", "to": "ple", "label": "row lookups" },
+    { "id": "prefix-reuse", "from": "qwen4", "to": "promptcache", "label": "prefix reuse", "labelAt": [620, 656] }
+  ]
+}
