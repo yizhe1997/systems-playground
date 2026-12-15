@@ -104,6 +104,12 @@ services:
       # runs to 6,000-6,600, so 12000 is about twice the largest normal reply and ends a runaway in
       # about 3 minutes. The fact is marked failed either way.
       - HINDSIGHT_API_CONSOLIDATION_MAX_COMPLETION_TOKENS=12000
+      # How large reflect's prompt may grow over its search rounds before it stops searching and
+      # answers from what it has (splitting the evidence if needed). The default, 100000, is far
+      # past the model's 32768-token slot: no mental model in the personal bank refreshed after
+      # 2026-12-12, failing at round 6 with a 38,986-token request. Counted with o200k_base, not
+      # the model's tokenizer, so 22000 leaves about 10k for that difference and the answer.
+      - HINDSIGHT_API_REFLECT_MAX_CONTEXT_TOKENS=22000
       # Default is 8 facts per consolidation call. At 2, prompts reached ~16000 tokens and left Gemma's
       # 16384 context (hindsight-server-build-00.md) no room to answer. 1 makes each prompt smaller
       # without trimming what Gemma sees (unlike lowering CONSOLIDATION_SOURCE_FACTS_MAX_TOKENS); the
