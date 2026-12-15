@@ -29,7 +29,8 @@ jobs:
 
       - name: Install Infisical CLI
         run: |
-          LATEST_TAG=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/Infisical/cli/releases/latest | sed 's#.*/tag/##')
+          # Pinned: "latest" broke every run when v0.45.22 shipped with no files (2026-12-15).
+          LATEST_TAG=v0.45.21
           VERSION="${LATEST_TAG#v}"
           curl -sL "https://github.com/Infisical/cli/releases/download/${LATEST_TAG}/cli_${VERSION}_linux_amd64.tar.gz" -o infisical-cli.tar.gz
           mkdir -p "$HOME/.local/bin"
