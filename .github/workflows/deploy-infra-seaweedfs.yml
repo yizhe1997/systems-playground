@@ -28,8 +28,12 @@ jobs:
 
       - name: Install Infisical CLI
         run: |
-          # Pinned: "latest" broke every run when v0.45.22 shipped with no files (2026-12-15).
-          LATEST_TAG=v0.45.21
+          # Set repo variable INFISICAL_CLI_VERSION (e.g. 0.45.21) to pin; unset = latest release.
+          LATEST_TAG="${{ vars.INFISICAL_CLI_VERSION }}"
+          if [ -z "$LATEST_TAG" ]; then
+            LATEST_TAG=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/Infisical/cli/releases/latest | sed 's#.*/tag/##')
+          fi
+          LATEST_TAG="v${LATEST_TAG#v}"
           VERSION="${LATEST_TAG#v}"
           curl -sL "https://github.com/Infisical/cli/releases/download/${LATEST_TAG}/cli_${VERSION}_linux_amd64.tar.gz" -o infisical-cli.tar.gz
           mkdir -p "$HOME/.local/bin"
