@@ -27,6 +27,8 @@ jobs:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
       HOST: ${{ vars.HOST }}
       N8N_SUBDOMAIN: ${{ vars.N8N_SUBDOMAIN }}
+      N8N_PUBLIC: ${{ vars.N8N_PUBLIC }}
+      TS_TAILNET: ${{ vars.TS_TAILNET }}
       INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
       INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
@@ -72,25 +74,36 @@ jobs:
             --projectId="$INFISICAL_PROJECT_ID" --env=prod -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
-          : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
           : "${N8N_POSTGRES_PASSWORD:?N8N_POSTGRES_PASSWORD must be set in Infisical}"
           : "${N8N_BASIC_AUTH_PASSWORD:?N8N_BASIC_AUTH_PASSWORD must be set in Infisical}"
           export N8N_POSTGRES_USER="${N8N_POSTGRES_USER:-n8n}"
           export N8N_BASIC_AUTH_USER="${N8N_BASIC_AUTH_USER:-admin}"
-          export N8N_HOST="${N8N_HOST:-http://localhost:5678}"
+          # n8n builds its editor and webhook URLs from N8N_HOST, so it follows where n8n is served
+          # (ADR 005): the public name when N8N_PUBLIC=true, else the tailnet name, else the
+          # Infisical value. Any N8N_PUBLIC other than "true" is dropped, because compose treats
+          # every non-empty value as on.
+          if [ "${N8N_PUBLIC:-}" != "true" ]; then unset N8N_PUBLIC; fi
+          if [ -n "${N8N_PUBLIC:-}" ]; then
+            : "${HOST:?HOST repository variable must be set when N8N_PUBLIC=true}"
+            export N8N_HOST="${N8N_SUBDOMAIN:-n8n}.${HOST}"
+          elif [ -n "${TS_TAILNET:-}" ]; then export N8N_HOST="n8n.${TS_TAILNET}"
+          else export N8N_HOST="${N8N_HOST:-localhost:5678}"; fi
           TARGET="$INFRA_BASE_DIR/n8n"
           mkdir -p "$TARGET"
 
           echo "📦 Syncing n8n compose..."
           cp -v self-host/infra/n8n/docker-compose.yml "$TARGET/"
 
-          # HOST is not a secret. Persisting it beside the compose file lets a bare docker compose up -d at
-          # boot (wsl-startup.sh has no GitHub variables) render the same tunnel label instead of failing.
+          # The route settings are not secrets. Persisting them beside the compose file lets a bare
+          # docker compose up -d at boot (wsl-startup.sh has no GitHub variables) render the same label.
           ENV_FILE="$TARGET/.env"
           touch "$ENV_FILE"
-          grep -v -E "^(HOST|N8N_SUBDOMAIN)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
-          printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
-          if [ -n "${N8N_SUBDOMAIN:-}" ]; then printf "N8N_SUBDOMAIN=%s\n" "$N8N_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
+          grep -v -E "^(HOST|N8N_SUBDOMAIN|N8N_PUBLIC|N8N_HOST)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          printf "N8N_HOST=%s\n" "$N8N_HOST" >> "$ENV_FILE.tmp"
+          if [ -n "${N8N_PUBLIC:-}" ]; then
+            printf "N8N_PUBLIC=true\nHOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
+            if [ -n "${N8N_SUBDOMAIN:-}" ]; then printf "N8N_SUBDOMAIN=%s\n" "$N8N_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
+          fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"
           rm -f "$ENV_FILE.tmp"
 

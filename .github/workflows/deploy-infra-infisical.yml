@@ -22,6 +22,10 @@ jobs:
       ENCRYPTION_KEY: ${{ secrets.INFISICAL_ENCRYPTION_KEY }}
       AUTH_SECRET: ${{ secrets.INFISICAL_AUTH_SECRET }}
       SITE_URL: ${{ vars.INFISICAL_SITE_URL || 'http://localhost:8090' }}
+      # The ts-infisical sidecar's auth key (ADR 005). A GitHub secret, not an Infisical one, for the
+      # same chicken-and-egg reason as the secrets above. Used only on the sidecar's first join and
+      # passed through the environment, never written to .env. Unset: the sidecar waits, unjoined.
+      TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
 
     steps:
       - name: Check out repository

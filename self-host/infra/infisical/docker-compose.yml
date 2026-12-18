@@ -57,11 +57,50 @@ services:
       start_period: 15s
       retries: 10
 
+  # Tailscale sidecar: joins the tailnet as the device "infisical" and serves the UI (and API) over
+  # HTTPS to tailnet devices only, so projects and secrets can be managed from your other devices.
+  # Same settings as the sidecars in ../dsh and ../hindsight. Deliberately no public route: this is
+  # the root of trust (ADR 005). Its auth key comes from the GitHub secret TS_AUTHKEY, because this
+  # stack cannot read Infisical's own secrets (see the deploy workflow).
+  ts-infisical:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: infisical
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_infisical_state:/var/lib/tailscale
+    configs:
+      - source: serve-infisical
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      - backend
+    networks:
+      - infisical
+
 volumes:
   pg_data:
     driver: local
   redis_data:
     driver: local
+  ts_infisical_state:
+
+configs:
+  serve-infisical:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://backend:8080"}}}}}
 
 networks:
   infisical:

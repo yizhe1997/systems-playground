@@ -36,13 +36,48 @@ services:
     restart: unless-stopped
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
-      # Picked up automatically by self-host/infra/scripts/cloudflared-sync.sh - already live at
-      # this hostname via a manually-added config.yml entry; migrating it to a label here means
-      # the automated sync now owns it going forward instead.
-      - cloudflare.tunnel.hostname=${N8N_SUBDOMAIN:-n8n}.${HOST:?HOST must be set}
+      # Optional public route, off by default (ADR 005). Only the repo variable N8N_PUBLIC=true
+      # renders a hostname; cloudflared-sync.sh then publishes n8n.<HOST> through the tunnel (the
+      # editor behind n8n's login, and webhooks), and the deploy makes that N8N_HOST. Otherwise the
+      # label is empty, n8n and its webhooks are on https://n8n.<tailnet>.ts.net via ts-n8n below.
+      - cloudflare.tunnel.hostname=${N8N_PUBLIC:+${N8N_SUBDOMAIN:-n8n}.${HOST:-}}
       - cloudflare.tunnel.port=5678
 
+  # Tailscale sidecar: joins the tailnet as the device "n8n" and serves n8n over HTTPS to tailnet
+  # devices only. Same settings as the sidecars in ../dsh and ../hindsight.
+  ts-n8n:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: n8n
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_n8n_state:/var/lib/tailscale
+    configs:
+      - source: serve-n8n
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      - n8n
+
+configs:
+  serve-n8n:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://n8n:5678"}}}}}
+
 volumes:
+  ts_n8n_state:
   postgres_data:
     external: true
     name: n8n_postgres_data

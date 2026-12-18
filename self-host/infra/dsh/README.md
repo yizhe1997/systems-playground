@@ -40,7 +40,7 @@ Open the launch URL once per browser; it is exchanged for a 30-day session cooki
 
 dsh and the LiteLLM admin UI are never on the public internet. Each has a Tailscale sidecar (`ts-dsh`, `ts-litellm`) that joins your tailnet as its own device and serves HTTPS only to devices signed in to your tailnet: `https://dsh.<tailnet>.ts.net` and `https://litellm.<tailnet>.ts.net`. The reasoning is in [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md). Until `TS_TAILNET` is set, both stay on the host loopback only.
 
-One-time setup (it also covers the `memory-ui`, `grafana`, `penpot` and `s3-admin` sidecars in their own stacks):
+One-time setup (it also covers the `memory-ui`, `grafana`, `penpot`, `s3-admin`, `n8n` and `infisical` sidecars in their own stacks; the `infisical` one also needs `TS_AUTHKEY` as a GitHub secret, see its README):
 
 1. **Account and devices.** Sign up at tailscale.com (the free Personal plan is enough) with Google or GitHub, using that account's two-step verification. Install the client on each device you will use and sign in.
 2. **Names and certificates.** Admin console → DNS: turn on *MagicDNS* and *HTTPS Certificates*. Note the tailnet DNS name shown there (e.g. `tail1234.ts.net`).

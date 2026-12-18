@@ -49,7 +49,7 @@ Each was previously a plain GitHub Secret/Variable and is now fetched live via `
 | `N8N_BASIC_AUTH_PASSWORD` | n8n | Yes | — |
 | `N8N_POSTGRES_USER` | n8n | No | `n8n` |
 | `N8N_BASIC_AUTH_USER` | n8n | No | `admin` |
-| `N8N_HOST` | n8n | No | `http://localhost:5678` |
+| `N8N_HOST` | n8n | No | `localhost:5678`. Ignored when `TS_TAILNET` is set (the deploy uses `n8n.<tailnet>`) or `N8N_PUBLIC=true` (`n8n.<HOST>`); ADR 005 |
 | `OPENROUTER_API_KEY` | dsh | One of these two is required | — |
 | `ANTHROPIC_API_KEY` | dsh | One of these two is required | — |
 | `DSH_LINK_WEBHOOK_URL` | `dsh-send-link.yml` | Only to use that workflow | — |
@@ -67,9 +67,14 @@ A few things the table doesn't show:
 | Name(s) | Why it stays put |
 |---|---|
 | `INFISICAL_POSTGRES_USER`, `INFISICAL_POSTGRES_DB`, `INFISICAL_POSTGRES_PASSWORD`, `INFISICAL_ENCRYPTION_KEY`, `INFISICAL_AUTH_SECRET`, `INFISICAL_SITE_URL` | Root-of-trust — Infisical can't hold the keys that create Infisical. |
+| `TS_AUTHKEY` (secret) | The `ts-infisical` sidecar's Tailscale auth key, same value as `TS_AUTHKEY` in Infisical `prod`. Same chicken-and-egg reason; needed only for the sidecar's first join. |
 | `LOGDIR`, `TUNNEL_NAME`, `DISCORD_WEBHOOK_INFRA_ALERTS`, `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `CLOUDFLARED_SYNC_ENABLED` ([`deploy-infra-scripts.yml`](../../../.github/workflows/deploy-infra-scripts.yml)) | Consumed by `wsl-startup.sh`/`wsl-shutdown.sh`/`wsl-backup.sh`/`cloudflared-sync.sh` at host boot via systemd (see [the scripts README](../scripts/README.md) and `docs/DEPLOYMENT.md` section 2) — no CI parent process for `infisical run` to inject into, and Infisical itself isn't running yet at that point anyway. Same chicken-and-egg problem as the row above. See the scripts README for which of these are actually required vs. optional. |
 
 Two fallback exceptions to the "no silent defaults" rule used everywhere else in this repo — don't remove either: `INFISICAL_POSTGRES_USER`/`INFISICAL_POSTGRES_DB` keep `|| 'infisical'` in [`deploy-infra-infisical.yml`](../../../.github/workflows/deploy-infra-infisical.yml) (YZ's explicit choice), and `INFISICAL_SITE_URL` keeps its `localhost` fallback everywhere it's read — matches this service's own [docker-compose.yml](./docker-compose.yml), so it's always correct, not a risky placeholder.
+
+## Reaching the UI from other devices
+
+On the host it is `http://localhost:8090`. From your other devices it is `https://infisical.<tailnet>.ts.net`, served by the `ts-infisical` sidecar to your tailnet only ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md); setup in the [dsh README](../dsh/README.md#reaching-it-from-your-devices-tailscale)). It has no public route and no switch for one: it holds every other secret. `SITE_URL` stays `localhost`, because every deploy workflow uses it to reach Infisical from the runner.
 
 ## Deploy
 
