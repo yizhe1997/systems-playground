@@ -38,68 +38,10 @@ func fireNotificationWebhook(url string, req ResumeRequest) {
 
 // ResumeLink pairs a share URL with the resume's display name (the original
 // filename, recovered from its uuid__original.ext stored name - see
-// storedFilenameToDisplayName in filebrowser.go) for use in the approval email.
+// storedFilenameToDisplayName in resume_files.go) for use in the approval email.
 type ResumeLink struct {
 	Name string
 	URL  string
-}
-
-func generateFilebrowserShareLink(resumePath string) (string, error) {
-	// Get internal filebrowser API token
-	token, err := getFilebrowserToken()
-	if err != nil {
-		return "", err
-	}
-
-	fbUrl := filebrowserPublicURL()
-
-	// Ensure the path starts with a slash
-	if len(resumePath) > 0 && resumePath[0] != '/' {
-		resumePath = "/" + resumePath
-	}
-
-	// Post to /api/share/{path}
-	payload := map[string]any{
-		"password": "",
-		"expires":  "24", // 24 hour expiration
-		"unit":     "hours",
-	}
-	jsonPayload, _ := json.Marshal(payload)
-
-	reqUrl := fmt.Sprintf("%s/api/share%s", fbUrl, resumePath)
-	req, _ := http.NewRequest("POST", reqUrl, bytes.NewBuffer(jsonPayload))
-	req.Header.Set("X-Auth", token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("filebrowser rejected share request: %d", resp.StatusCode)
-	}
-
-	// The API returns an object with a "hash" string
-	var result map[string]interface{}
-	json.NewDecoder(resp.Body).Decode(&result)
-
-	hash, ok := result["hash"].(string)
-	if !ok {
-		return "", fmt.Errorf("no hash returned from filebrowser")
-	}
-
-	// Distinct from fbUrl above: that's the Docker-internal address this
-	// backend uses to reach Filebrowser (host.docker.internal), but this URL
-	// is emailed to a human and opened in their browser, so its fallback
-	// must be something actually reachable from outside the container.
-	publicDomain := os.Getenv("FILEBROWSER_PUBLIC_URL")
-	if publicDomain == "" {
-		publicDomain = "http://localhost:8088"
-	}
-
-	return fmt.Sprintf("%s/share/%s", publicDomain, hash), nil
 }
 
 // resumeLinksHTML renders one or more resume links for the {{.link}}

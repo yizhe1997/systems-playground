@@ -24,7 +24,7 @@ Use `deepseek/deepseek-v4.1-flash-1017` via OpenRouter (not DeepSeek's API direc
 - `zdr: true` restricts routing to OpenRouter-confirmed zero-data-retention endpoints only.
 - `ignore: ["deepseek"]` excludes DeepSeek's own endpoint explicitly, regardless of its ZDR status at request time — that status is OpenRouter's own tracking, not a first-party guarantee from DeepSeek.
 
-Implemented as a hand-rolled HTTP call against OpenRouter's OpenAI-compatible `/chat/completions` endpoint (`backend/triage.go`) rather than pulling in an SDK for one call site — same reasoning as the rest of this backend's raw-HTTP integrations (Filebrowser, SMTP).
+Implemented as a hand-rolled HTTP call against OpenRouter's OpenAI-compatible `/chat/completions` endpoint (`backend/triage.go`) rather than pulling in an SDK for one call site — same reasoning as the rest of this backend's raw-HTTP integrations (SMTP; Filebrowser at the time).
 
 ## Consequences
 

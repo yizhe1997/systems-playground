@@ -22,7 +22,7 @@ type Post = {
   // source_type is "external_url".
   content_target: string;
   // content is the markdown body itself - only meaningful when source_type
-  // is "native". Stored inline instead of as a separate file in Filebrowser
+  // is "native". Stored inline instead of as a separate file in file
   // storage: it saves and loads exactly like every other field on the post
   // (one array, one Save button), so there's no "does the file exist yet"
   // question and nothing to orphan when source_type changes.

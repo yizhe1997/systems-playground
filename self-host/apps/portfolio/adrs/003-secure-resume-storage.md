@@ -1,5 +1,7 @@
 # ADR 003: Secure Local Storage over Git-Tracked Blobs
 
+**Status: superseded** by [ADR 007](./007-seaweedfs-resume-storage.md) (2026-12-19): resume files now live in the SeaweedFS bucket and links are S3 presigned URLs. Filebrowser has been removed.
+
 ## Context
 The portfolio platform requires a robust way to host and distribute the owner's professional resume (a PDF binary).
 Initial iterations considered placing the `.pdf` directly within the Next.js `public/` directory and committing it to the Git repository. While technically viable, this introduced significant downsides:

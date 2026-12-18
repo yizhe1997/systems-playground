@@ -9,7 +9,7 @@ services:
       # Built from the same variables as the frontend's tunnel label below, so the two cannot
       # drift apart. Not a secret, so it is not sourced from Infisical.
       - FRONTEND_PUBLIC_URL=https://${PORTFOLIO_SUBDOMAIN:-portfolio}.${HOST:?HOST must be set}
-      # Drives resumeFilesDir() in filebrowser.go - see the matching comment
+      # Drives resumeFilesDir() in resume_files.go - see the matching comment
       # in docker-compose.override.yml.
       - APP_ENV=production
     ports:

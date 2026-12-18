@@ -127,7 +127,7 @@ func main() {
 
 	RegisterCMSRoutes(app)
 	RegisterResumeRoutes(app)
-	RegisterFilebrowserRoutes(app)
+	RegisterResumeFileRoutes(app)
 	RegisterLeadRoutes(app)
 	RegisterMetricsRoute(app)
 	RegisterMCPRoutes(app)

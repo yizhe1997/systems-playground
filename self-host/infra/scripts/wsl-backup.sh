@@ -166,7 +166,6 @@ done
 # Not auto-discoverable like volumes are — add a line here any time a service starts persisting
 # something to a plain host path instead of a named volume.
 declare -A BIND_PATHS=(
-  ["filebrowser_files"]="$SCRIPT_DIR/filebrowser/data/files"
   ["infisical_env"]="$SCRIPT_DIR/infisical/.env"
 )
 echo "[*] Backing up known bind-mounted paths..."

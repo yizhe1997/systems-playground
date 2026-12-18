@@ -41,7 +41,7 @@ setup_file() {
   cd "$REPO_ROOT"
 
   export TEST_DIR="$BATS_FILE_TMPDIR/infra"
-  export RESTORE_DIR="$BATS_FILE_TMPDIR/restored-filebrowser"
+  export RESTORE_DIR="$BATS_FILE_TMPDIR/restored-infisical"
   mkdir -p "$TEST_DIR" "$RESTORE_DIR"
 
   cp self-host/infra/scripts/wsl-backup.sh "$TEST_DIR/"
@@ -84,9 +84,9 @@ volumes:
   data:
 EOF
 
-  # Filebrowser's bind-mounted path, per self-host/infra/scripts/README.md.
-  mkdir -p "$TEST_DIR/filebrowser/data/files"
-  echo "filebrowser-test-content" > "$TEST_DIR/filebrowser/data/files/resume.txt"
+  # Infisical's bind-mounted .env, the one known bind path, per self-host/infra/scripts/README.md.
+  mkdir -p "$TEST_DIR/infisical"
+  echo "INFISICAL_ENCRYPTION_KEY=bats-test-content" > "$TEST_DIR/infisical/.env"
 
   cd "$TEST_DIR"
   docker compose -f widget/docker-compose.yml -p widget up -d
@@ -155,7 +155,7 @@ EOF
   restore_volume "bats-n8n_postgres_data" > "$TEST_DIR/.restored-n8n-postgres.txt"
   restore_volume "bats-n8n_n8n_data" > "$TEST_DIR/.restored-n8n-n8n.txt"
 
-  tar xzf "$RUN_DIR/bind_filebrowser_files.tar.gz" -C "$RESTORE_DIR"
+  tar xzf "$RUN_DIR/bind_infisical_env.tar.gz" -C "$RESTORE_DIR"
 }
 
 teardown_file() {
@@ -199,8 +199,8 @@ teardown_file() {
   [ -f "$RUN_DIR/volume_bats-n8n_n8n_data.tar.gz" ]
 }
 
-@test "backup: produces the filebrowser bind-mount tarball" {
-  [ -f "$RUN_DIR/bind_filebrowser_files.tar.gz" ]
+@test "backup: produces the infisical .env bind-mount tarball" {
+  [ -f "$RUN_DIR/bind_infisical_env.tar.gz" ]
 }
 
 @test "PG_ONLY: dumps the database but writes no tarballs" {
@@ -229,9 +229,9 @@ teardown_file() {
   [ "$(cat "$TEST_DIR/.restored-n8n-n8n.txt")" = "n8n-test-content" ]
 }
 
-@test "restore: filebrowser bind-mounted files match the original" {
+@test "restore: infisical bind-mounted .env matches the original" {
   # wsl-backup.sh tars with `-C "$(dirname "$SRC")" "$(basename "$SRC")"`, so the archive's
-  # top-level entry is "files/", not the file itself -- matches the README's documented restore
-  # target ($INFRA_BASE_DIR/filebrowser/data/), which $RESTORE_DIR stands in for here.
-  diff "$RESTORE_DIR/files/resume.txt" "$TEST_DIR/filebrowser/data/files/resume.txt"
+  # top-level entry is ".env" itself -- matches the README's documented restore
+  # target ($INFRA_BASE_DIR/infisical/), which $RESTORE_DIR stands in for here.
+  diff "$RESTORE_DIR/.env" "$TEST_DIR/infisical/.env"
 }

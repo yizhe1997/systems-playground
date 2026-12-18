@@ -10,7 +10,7 @@ This is the flagship project of the [Systems Playground](../../../README.md) mon
 * **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui
 * **Data store:** Redis (CMS content, site config) and SQLite (resume requests — a real source of truth, not a cache, see [ADR 005](./adrs/005-sqlite-for-resume-requests.md))
 * **Auth:** NextAuth v4 (Google OAuth), BFF proxy pattern for admin routes
-* **File storage:** shared [Filebrowser](../../infra/filebrowser/) infra service (resume uploads, CMS assets)
+* **File storage:** the shared [SeaweedFS](../../infra/seaweedfs/) S3 store, bucket `portfolio-files` (resume uploads; emailed links are 24h presigned URLs, see [ADR 007](./adrs/007-seaweedfs-resume-storage.md))
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for how these pieces fit together, and [adrs/](./adrs/) for the reasoning behind the big calls (BFF security, resume storage, retiring the live playground).
 
