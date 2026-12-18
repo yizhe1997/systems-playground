@@ -6,9 +6,9 @@ services:
     image: chrislusf/seaweedfs:4.48
     command: ["mini", "-dir=/data", "-admin.password=${SEAWEEDFS_ADMIN_PASSWORD:?SEAWEEDFS_ADMIN_PASSWORD must be set}"]
     ports:
-      # Loopback only: S3 (8333) and the admin UI (23646, login: user "admin" + SEAWEEDFS_ADMIN_PASSWORD)
-      # reach the internet solely through the Cloudflare tunnel labels. See "Host port map" in
-      # docs/DEPLOYMENT.md before changing any of these.
+      # Loopback only. S3 (8333) reaches the internet through the Cloudflare tunnel label below; the
+      # admin UI (23646, login: user "admin" + SEAWEEDFS_ADMIN_PASSWORD) only through ts-s3-admin,
+      # to tailnet devices (ADR 005). See "Host port map" in docs/DEPLOYMENT.md before changing these.
       - "127.0.0.1:8333:8333"
       - "127.0.0.1:23646:23646"
     environment:
@@ -30,24 +30,47 @@ services:
       - cloudflare.tunnel.hostname=${S3_SUBDOMAIN:-s3}.${HOST:?HOST must be set}
       - cloudflare.tunnel.port=8333
 
-  # Carries the tunnel label for the admin UI and does nothing else: cloudflared-sync.sh reads one
-  # hostname/port pair per container and `seaweedfs` already spends its pair on S3 (8333). The UI is
-  # protected by its own login (SEAWEEDFS_ADMIN_PASSWORD).
-  ui-route:
-    image: alpine:3.20
-    command: ["tail", "-f", "/dev/null"]
-    network_mode: none
-    read_only: true
+  # Tailscale sidecar: joins the tailnet as the device "s3-admin" and serves the admin UI over HTTPS
+  # to tailnet devices only, on top of the UI's own login. Same settings as the sidecars in ../dsh
+  # and ../hindsight.
+  ts-s3-admin:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: s3-admin
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_s3_admin_state:/var/lib/tailscale
+    configs:
+      - source: serve-s3-admin
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
     depends_on:
       - seaweedfs
-    restart: unless-stopped
     labels:
-      - cloudflare.tunnel.hostname=${S3_ADMIN_SUBDOMAIN:-s3-admin}.${HOST:?HOST must be set}
+      # Optional public route for the admin UI, off by default (ADR 005). It rides on this container
+      # because cloudflared-sync.sh reads one hostname/port pair per container and `seaweedfs` spends
+      # its pair on S3. Only the repo variable S3_ADMIN_PUBLIC=true renders a hostname; then
+      # s3-admin.<HOST> is published through the tunnel to the host port 23646, behind the UI's login.
+      - cloudflare.tunnel.hostname=${S3_ADMIN_PUBLIC:+${S3_ADMIN_SUBDOMAIN:-s3-admin}.${HOST}}
       - cloudflare.tunnel.port=23646
 
 volumes:
   seaweedfs_data:
+  ts_s3_admin_state:
+
+configs:
+  serve-s3-admin:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://seaweedfs:23646"}}}}}

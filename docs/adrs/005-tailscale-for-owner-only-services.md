@@ -16,18 +16,21 @@ That works, but every owner-only service cost an Access application, two labels,
 5. **Tailscale (SaaS control plane), one sidecar per service.** Chosen.
 
 ### Decision
-1. **Owner-only services are not on the internet.** Each gets a `tailscale/tailscale` sidecar in its own compose file that joins the tailnet as its own device (`dsh`, `litellm`, `memory-ui`) and serves HTTPS with Tailscale Serve to tailnet devices only, proxying to the service by its compose name. No Funnel. The Cloudflare tunnel keeps only what has to be public.
+1. **Owner-only services are not on the internet.** Each gets a `tailscale/tailscale` sidecar in its own compose file that joins the tailnet as its own device (`dsh`, `litellm`, `memory-ui`; then `grafana`, `penpot`, `s3-admin`) and serves HTTPS with Tailscale Serve to tailnet devices only, proxying to the service by its compose name. No Funnel. The Cloudflare tunnel keeps only what has to be public.
 2. **Sidecars carry no privileges.** Userspace networking, `cap_drop: ALL`, `no-new-privileges`, small memory and PID limits. In dsh's stack they sit on `edge` only, so the agent (on `sandbox`) cannot reach them.
 3. **Tagged devices, one auth secret.** Each sidecar advertises `tag:selfhost`. `TS_AUTHKEY` (an OAuth client secret or a reusable tagged auth key, Infisical `prod`) is needed only on first join: the device identity then lives in the sidecar's state volume. Tagged devices have key expiry off.
-4. **The tailnet name is a plain repository variable.** `TS_TAILNET` (e.g. `tail1234.ts.net`) drives dsh's trusted host, LiteLLM's `PROXY_BASE_URL` and the dsh launch link.
+4. **The tailnet name is a plain repository variable.** `TS_TAILNET` (e.g. `tail1234.ts.net`) drives dsh's trusted host, LiteLLM's `PROXY_BASE_URL`, Penpot's `PENPOT_PUBLIC_URI` and the dsh launch link.
 5. **The Access origin check is retired.** `cloudflared-sync.sh` no longer writes `originRequest.access`. A container that still carries the old `access-aud` / `access-team` labels is refused (left unrouted, warning logged), so a stale container can never be published without the check it was written to expect.
+6. **Services with their own login may also be public, per service, off by default.** Grafana, Penpot and the SeaweedFS admin UI keep a conditional tunnel label that renders only when the repo variable `GRAFANA_PUBLIC`, `PENPOT_PUBLIC` or `S3_ADMIN_PUBLIC` is exactly `true`; the sync script skips an empty label. The sidecar stays either way, except that Penpot works from one origin only, so with `PENPOT_PUBLIC=true` its `PENPOT_PUBLIC_URI` is the public name and the tailnet name stops working for it. dsh, LiteLLM and memory-ui get no such switch: without the retired Access check they would be on the internet with no gate (memory-ui has no login at all), so without Tailscale they stay on the host loopback. Turning a switch off removes the route; the DNS record is left for you to delete.
 
 dsh keeps two independent layers, as ADR 004 requires: tailnet membership (Google or GitHub sign-in with their second factor) is the identity layer, and dsh's own cookie is the backstop.
 
 ### Consequences
 **Positive:**
-- Three hostnames leave the public internet. There is no edge policy to delete or mis-scope.
+- Six hostnames leave the public internet (`dsh`, `litellm`, `memory-ui`, then `grafana`, `penpot`, `s3-admin`). There is no edge policy to delete or mis-scope.
 - Adding the next owner-only service is one sidecar block, with no dashboard steps.
+- Services that have their own login moved too (Grafana, Penpot, the SeaweedFS admin UI): a login on the internet still faces password guessing and any pre-auth bug in the app, and Penpot's config leaves sign-up open. Off the internet, none of that is reachable.
+- Still public on purpose: `kuma` (a published status page), `files` (Filebrowser's expiring resume share links, until the portfolio moves to SeaweedFS), the `s3` and `memory` APIs (keyed, called from outside), n8n, `portfolio`, `tradecraft`.
 - Login is the identity provider's, with its second factor, instead of an email PIN.
 - About 30 lines of label validation and four of its tests are gone.
 

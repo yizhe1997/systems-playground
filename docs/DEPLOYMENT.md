@@ -140,7 +140,7 @@ Every port a compose file publishes on the host, so a new service can pick a fre
 | Host port | Service | Notes |
 |---|---|---|
 | 3001 | uptime-kuma | tunnel |
-| 3030 | observability: Grafana | tunnel |
+| 3030 | observability: Grafana | Tailscale (`grafana`, ADR 005); tunnel only if `GRAFANA_PUBLIC=true` |
 | 3080 | dsh | loopback, overridable via `DSH_PORT` |
 | 3100 | observability: Loki | |
 | 3101 | tradecraft dev frontend | loopback, `docker-compose.override.yml` only |
@@ -157,12 +157,12 @@ Every port a compose file publishes on the host, so a new service can pick a fre
 | 8090 | infisical | |
 | 8333 | seaweedfs S3 API | loopback, tunnel |
 | 8888 | hindsight API + MCP | loopback, tunnel |
-| 9001 | penpot | tunnel, `PENPOT_PORT` |
+| 9001 | penpot | Tailscale (`penpot`, ADR 005), or tunnel if `PENPOT_PUBLIC=true`; `PENPOT_PORT` |
 | 9090 | observability: Prometheus | |
 | 9999 | hindsight Control Plane UI | loopback; Tailscale only (`memory-ui`, ADR 005) |
 | 18085 / 18086 | portfolio backend / frontend (prod) | |
 | 18090 | tradecraft (prod) | loopback, tunnel |
-| 23646 | seaweedfs admin UI | password-protected, tunnel |
+| 23646 | seaweedfs admin UI | loopback, password-protected; Tailscale (`s3-admin`, ADR 005); tunnel only if `S3_ADMIN_PUBLIC=true` |
 
 1. **Install cloudflared:** `make bootstrap` does this for you (or follow the [official Cloudflare documentation](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-local-tunnel/) to install it manually).
 2. **Authenticate:** Run `cloudflared tunnel login`.
@@ -274,7 +274,7 @@ Setup steps (`make bootstrap` downloads and extracts the runner binary for you �
 
 4. Go to your GitHub Repository -> **Settings** -> **Secrets and variables** -> **Actions** -> **Variables**, and create two repository variables: `INFRA_BASE_DIR` — where infra services deploy, e.g. `/home/yizhe/infra` — and `APP_BASE_DIR` — where showcase apps like the portfolio deploy, e.g. `/home/yizhe/apps`. Neither is where the repo is git-cloned; both are deploy targets. Every deploy workflow requires its own explicitly — none of them fall back to a baked-in default, so a missing variable fails the job immediately with a clear error instead of silently deploying somewhere unintended.
 
-   Also set **`HOST`**, your domain (e.g. `example.com`). Every public hostname in the repo is built from it instead of being hardcoded: `<subdomain>.<HOST>`, where each service's subdomain defaults to its own name (`portfolio`, `portfolio-api`, `kuma`, `files`, `n8n`, `grafana`) and can be overridden with an optional variable (`PORTFOLIO_SUBDOMAIN`, `PORTFOLIO_API_SUBDOMAIN`, `KUMA_SUBDOMAIN`, `FILES_SUBDOMAIN`, `N8N_SUBDOMAIN`, `GRAFANA_SUBDOMAIN`). Owner-only services (dsh, the LiteLLM UI, Hindsight's UI) are not published under `HOST` at all: they are served over Tailscale, configured by the `TS_TAILNET` variable (see [ADR 005](adrs/005-tailscale-for-owner-only-services.md) and the dsh README). The deploy workflows for those services fail immediately when `HOST` is unset. Each also persists `HOST` as a non-secret line in the service's own `.env`, because `wsl-startup.sh` runs a bare `docker compose up -d` with no GitHub variables, and compose is written to fail on a missing `HOST` instead of rendering an empty tunnel label, which would drop that route. If an Infisical secret embeds a hostname (for example `NEXTAUTH_URL`, `FILEBROWSER_PUBLIC_URL` or `RESUME_WEBHOOK_URL`), it is not derived from `HOST` and has to be kept in step by hand.
+   Also set **`HOST`**, your domain (e.g. `example.com`). Every public hostname in the repo is built from it instead of being hardcoded: `<subdomain>.<HOST>`, where each service's subdomain defaults to its own name (`portfolio`, `portfolio-api`, `kuma`, `files`, `n8n`) and can be overridden with an optional variable (`PORTFOLIO_SUBDOMAIN`, `PORTFOLIO_API_SUBDOMAIN`, `KUMA_SUBDOMAIN`, `FILES_SUBDOMAIN`, `N8N_SUBDOMAIN`). Owner-only services (dsh, the LiteLLM UI, Hindsight's UI, Grafana, Penpot, the SeaweedFS admin UI) are served over Tailscale, configured by the `TS_TAILNET` variable, and are not published under `HOST` by default (see [ADR 005](adrs/005-tailscale-for-owner-only-services.md) and the dsh README). Grafana, Penpot and the SeaweedFS admin UI, which have their own logins, can also be published as `grafana`, `penpot` and `s3-admin` under `HOST` by setting the repository variable `GRAFANA_PUBLIC`, `PENPOT_PUBLIC` or `S3_ADMIN_PUBLIC` to `true` (subdomains overridable with `GRAFANA_SUBDOMAIN`, `PENPOT_SUBDOMAIN`, `S3_ADMIN_SUBDOMAIN`). dsh, the LiteLLM UI and Hindsight's UI have no such switch. The deploy workflows for those services fail immediately when `HOST` is unset. Each also persists `HOST` as a non-secret line in the service's own `.env`, because `wsl-startup.sh` runs a bare `docker compose up -d` with no GitHub variables, and compose is written to fail on a missing `HOST` instead of rendering an empty tunnel label, which would drop that route. If an Infisical secret embeds a hostname (for example `NEXTAUTH_URL`, `FILEBROWSER_PUBLIC_URL` or `RESUME_WEBHOOK_URL`), it is not derived from `HOST` and has to be kept in step by hand.
 
 **⚠️ Security note:** this repo is public and the runner above is self-hosted — GitHub explicitly warns against that combination because a `pull_request`-triggered workflow can let a forked PR run untrusted code on your host before review. Current workflows avoid this (only `push`/`workflow_run`/`workflow_dispatch` trigger the self-hosted jobs), but that invariant must hold for any new workflow you add. See [`docs/adrs/001-cicd-secrets-and-runner-trust-boundary.md`](adrs/001-cicd-secrets-and-runner-trust-boundary.md) before adding a PR-triggered workflow or a second collaborator.
 

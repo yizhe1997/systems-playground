@@ -22,8 +22,8 @@ x-uri: &penpot-public-uri
   # This must match whatever origin you actually load Penpot from in a browser, or the frontend
   # breaks with a generic "Something wrong has happened" - Penpot bakes this into its own API/asset
   # base URL, it isn't just cosmetic. Upstream's own default (localhost:9001) is right for local
-  # access; only override PENPOT_PUBLIC_URI once this is actually reachable at the tunnel URL
-  # below. Previously wrongly force-derived from HOST, which broke local testing since the browser
+  # access; the deploy overrides PENPOT_PUBLIC_URI with the Tailscale name (https://penpot.<tailnet>)
+  # once TS_TAILNET is set. Previously wrongly force-derived from HOST, which broke local testing since the browser
   # was at localhost:9001 while the app thought its own origin was https://penpot.<HOST>.
   PENPOT_PUBLIC_URI: "${PENPOT_PUBLIC_URI:-http://localhost:${PENPOT_PORT:-9001}}"
 
@@ -49,10 +49,8 @@ services:
     image: "penpotapp/frontend:${PENPOT_VERSION:-2.18}"
     restart: unless-stopped
     ports:
-      # Direct host access, same pattern n8n/filebrowser/uptime-kuma all use alongside their
-      # cloudflared-sync label below — the tunnel label is for public routing, this port is for
-      # local/LAN access without needing the tunnel up. Missing this was caught by actually
-      # running the stack, not just validating config syntax.
+      # Direct host access (local/LAN), alongside the ts-penpot sidecar below that serves your other
+      # devices. Missing this was caught by actually running the stack, not just validating syntax.
       - "${PENPOT_PORT:-9001}:8080"
     volumes:
       - penpot_assets:/opt/data/assets
@@ -68,12 +66,44 @@ services:
       PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
-      # Picked up automatically by self-host/infra/scripts/cloudflared-sync.sh. cloudflared runs
-      # NATIVELY on the host (not containerized), so this must be the host-published port from
-      # the `ports:` mapping above (9001), not the container's internal port (8080) - using 8080
-      # here caused a live 502 (cloudflared connecting to a host port nothing listens on).
-      - cloudflare.tunnel.hostname=${PENPOT_SUBDOMAIN:-penpot}.${HOST:?HOST must be set}
+      # Optional public route, off by default (ADR 005). Only the repo variable PENPOT_PUBLIC=true
+      # renders a hostname; cloudflared-sync.sh then publishes penpot.<HOST> through the tunnel to the
+      # host port above, and the deploy makes that the PENPOT_PUBLIC_URI. Otherwise the label is
+      # empty and the sync script skips it.
+      - cloudflare.tunnel.hostname=${PENPOT_PUBLIC:+${PENPOT_SUBDOMAIN:-penpot}.${HOST}}
       - cloudflare.tunnel.port=${PENPOT_PORT:-9001}
+    # Without the public route it is reached at https://penpot.<tailnet>.ts.net through ts-penpot
+    # below (the PENPOT_PUBLIC_URI the deploy then sets), or the host port above.
+
+  # Tailscale sidecar: joins the tailnet as the device "penpot" and serves the frontend (and the
+  # MCP endpoint behind it, /mcp/stream) over HTTPS to tailnet devices only. Same settings as the
+  # sidecars in ../dsh and ../hindsight.
+  ts-penpot:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: penpot
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_penpot_state:/var/lib/tailscale
+    configs:
+      - source: serve-penpot
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      - penpot-frontend
+    networks:
+      - penpot
 
   penpot-backend:
     image: "penpotapp/backend:${PENPOT_VERSION:-2.18}"
@@ -184,3 +214,10 @@ volumes:
     driver: local
   penpot_assets:
     driver: local
+  ts_penpot_state:
+
+configs:
+  serve-penpot:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://penpot-frontend:8080"}}}}}

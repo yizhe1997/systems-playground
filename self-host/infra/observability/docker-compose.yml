@@ -134,13 +134,50 @@ services:
     restart: unless-stopped
     labels:
       - com.centurylinklabs.watchtower.enable=true
-      # Picked up automatically by self-host/infra/scripts/cloudflared-sync.sh - adds/updates the
-      # ingress entry in config.yml and the matching Cloudflare DNS record with no manual step.
-      - cloudflare.tunnel.hostname=${GRAFANA_SUBDOMAIN:-grafana}.${HOST:?HOST must be set}
+      # Optional public route, off by default (ADR 005). Only the repo variable GRAFANA_PUBLIC=true
+      # renders a hostname, and cloudflared-sync.sh then publishes grafana.<HOST> through the tunnel,
+      # behind Grafana's own login. Otherwise the label is empty and the sync script skips it.
+      - cloudflare.tunnel.hostname=${GRAFANA_PUBLIC:+${GRAFANA_SUBDOMAIN:-grafana}.${HOST}}
       - cloudflare.tunnel.port=3030
+    # Always reachable at https://grafana.<tailnet>.ts.net through ts-grafana below (once TS_AUTHKEY
+    # is set), and at http://localhost:3030 on the host.
+
+  # Tailscale sidecar: joins the tailnet as the device "grafana" and serves Grafana over HTTPS to
+  # tailnet devices only. Same settings as the sidecars in ../dsh and ../hindsight.
+  ts-grafana:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: grafana
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_grafana_state:/var/lib/tailscale
+    configs:
+      - source: serve-grafana
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      - grafana
 
 volumes:
   loki_data:
   prometheus_data:
   tempo_data:
   grafana_data:
+  ts_grafana_state:
+
+configs:
+  serve-grafana:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://grafana:3000"}}}}}

@@ -14,6 +14,8 @@ jobs:
     env:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
       HOST: ${{ vars.HOST }}
+      TS_TAILNET: ${{ vars.TS_TAILNET }}
+      PENPOT_PUBLIC: ${{ vars.PENPOT_PUBLIC }}
       PENPOT_SUBDOMAIN: ${{ vars.PENPOT_SUBDOMAIN }}
       INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -69,22 +71,30 @@ jobs:
           echo "📦 Syncing penpot compose..."
           cp self-host/infra/penpot/docker-compose.yml "$TARGET/"
 
-          # HOST/PENPOT_SUBDOMAIN/PENPOT_PUBLIC_URI are not secrets. Persisting them beside the
+          # HOST (mail sender domain) and PENPOT_PUBLIC_URI are not secrets. Persisting them beside the
           # compose file lets a bare docker compose up -d at boot (wsl-startup.sh has no GitHub
-          # variables, let alone Infisical access) render the same tunnel label and public URI
-          # instead of failing or reverting to the localhost default. PENPOT_SECRET_KEY and
-          # PENPOT_POSTGRES_PASSWORD are NOT written here — they stay only in this steps shell
-          # environment (from infisical run above); on reboot, the already-running container keeps
-          # its secrets from the last CI deploy, same as every other service on this host.
-          PENPOT_SUBDOMAIN="${PENPOT_SUBDOMAIN:-penpot}"
-          PUBLIC_URI="https://${PENPOT_SUBDOMAIN}.${HOST}"
+          # variables, let alone Infisical access) render the same public URI instead of failing or
+          # reverting to the localhost default. PENPOT_SECRET_KEY and PENPOT_POSTGRES_PASSWORD are NOT
+          # written here — they stay only in this steps shell environment (from infisical run above);
+          # on reboot, the already-running container keeps its secrets from the last CI deploy.
+          # Penpot works only from the one origin in PENPOT_PUBLIC_URI (ADR 005):
+          #   PENPOT_PUBLIC=true -> https://<PENPOT_SUBDOMAIN or penpot>.<HOST> on the tunnel;
+          #   else TS_TAILNET   -> https://penpot.<tailnet> through the ts-penpot sidecar;
+          #   else              -> the host loopback default.
+          # Any PENPOT_PUBLIC other than "true" is dropped, because compose treats every non-empty
+          # value as on.
+          if [ "${PENPOT_PUBLIC:-}" != "true" ]; then unset PENPOT_PUBLIC; fi
+          if [ -n "${PENPOT_PUBLIC:-}" ]; then PUBLIC_URI="https://${PENPOT_SUBDOMAIN:-penpot}.${HOST}"
+          elif [ -n "${TS_TAILNET:-}" ]; then PUBLIC_URI="https://penpot.${TS_TAILNET}"
+          else PUBLIC_URI="http://localhost:9001"; fi
           ENV_FILE="$TARGET/.env"
           touch "$ENV_FILE"
-          grep -v -E "^(HOST|PENPOT_SUBDOMAIN|PENPOT_PUBLIC_URI)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          grep -v -E "^(HOST|PENPOT_SUBDOMAIN|PENPOT_PUBLIC_URI|PENPOT_PUBLIC)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
           {
             printf "HOST=%s\n" "$HOST"
-            printf "PENPOT_SUBDOMAIN=%s\n" "$PENPOT_SUBDOMAIN"
             printf "PENPOT_PUBLIC_URI=%s\n" "$PUBLIC_URI"
+            if [ -n "${PENPOT_PUBLIC:-}" ]; then printf "PENPOT_PUBLIC=true\n"; fi
+            if [ -n "${PENPOT_SUBDOMAIN:-}" ]; then printf "PENPOT_SUBDOMAIN=%s\n" "$PENPOT_SUBDOMAIN"; fi
           } >> "$ENV_FILE.tmp"
           cat "$ENV_FILE.tmp" > "$ENV_FILE"
           rm -f "$ENV_FILE.tmp"

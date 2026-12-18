@@ -16,6 +16,7 @@ jobs:
       HOST: ${{ vars.HOST }}
       S3_SUBDOMAIN: ${{ vars.S3_SUBDOMAIN }}
       SEAWEEDFS_BUCKETS: ${{ vars.SEAWEEDFS_BUCKETS }}
+      S3_ADMIN_PUBLIC: ${{ vars.S3_ADMIN_PUBLIC }}
       S3_ADMIN_SUBDOMAIN: ${{ vars.S3_ADMIN_SUBDOMAIN }}
       INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -76,13 +77,19 @@ jobs:
           # lets a bare docker compose up -d at boot render the same tunnel label instead of failing.
           # The S3 keys and admin password are NOT persisted: at boot that bare up fails closed on their :? guards and
           # the existing container is restored by its restart policy.
+          # Optional public route for the admin UI (ADR 005): only S3_ADMIN_PUBLIC=true publishes it. Any
+          # other value is dropped, because compose treats every non-empty value as on.
+          if [ "${S3_ADMIN_PUBLIC:-}" != "true" ]; then unset S3_ADMIN_PUBLIC; fi
           ENV_FILE="$TARGET/.env"
           touch "$ENV_FILE"
-          grep -v -E "^(HOST|S3_SUBDOMAIN|SEAWEEDFS_BUCKETS|S3_ADMIN_SUBDOMAIN)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          grep -v -E "^(HOST|S3_SUBDOMAIN|SEAWEEDFS_BUCKETS|S3_ADMIN_SUBDOMAIN|S3_ADMIN_PUBLIC)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
           printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
           if [ -n "${S3_SUBDOMAIN:-}" ]; then printf "S3_SUBDOMAIN=%s\n" "$S3_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
           if [ -n "${SEAWEEDFS_BUCKETS:-}" ]; then printf "SEAWEEDFS_BUCKETS=%s\n" "$SEAWEEDFS_BUCKETS" >> "$ENV_FILE.tmp"; fi
-          if [ -n "${S3_ADMIN_SUBDOMAIN:-}" ]; then printf "S3_ADMIN_SUBDOMAIN=%s\n" "$S3_ADMIN_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
+          if [ -n "${S3_ADMIN_PUBLIC:-}" ]; then
+            printf "S3_ADMIN_PUBLIC=true\n" >> "$ENV_FILE.tmp"
+            if [ -n "${S3_ADMIN_SUBDOMAIN:-}" ]; then printf "S3_ADMIN_SUBDOMAIN=%s\n" "$S3_ADMIN_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
+          fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"
           rm -f "$ENV_FILE.tmp"
 
@@ -90,7 +97,7 @@ jobs:
           echo "📥 Pulling seaweedfs image..."
           docker compose pull
           echo "🔄 Restarting seaweedfs..."
-          docker compose up -d
+          docker compose up -d --remove-orphans
           echo "✅ seaweedfs deployed."
           '
 
