@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 )
 
 func TestResumeFilesDir(t *testing.T) {
@@ -50,11 +53,22 @@ func TestResumeObjectKey(t *testing.T) {
 	}
 }
 
-// Presigning is local, so this needs no running store: the link must point
-// at the public endpoint, path-style, and expire after 24h.
+// The link must point at S3_ENDPOINT, path-style, and expire after 24h; a
+// missing object must fail instead of emailing a link that 404s. A stub
+// answers the HEAD (StatObject) call - signing itself is local.
 func TestShareLink(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead && r.URL.Path == "/portfolio-files/resumes/prod/abc__cv.pdf" {
+			w.Header().Set("Last-Modified", time.Now().UTC().Format(http.TimeFormat))
+			w.Header().Set("ETag", `"x"`)
+			w.Header().Set("Content-Length", "1")
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
 	t.Setenv("APP_ENV", "production")
-	t.Setenv("S3_ENDPOINT", "https://s3.example.com")
+	t.Setenv("S3_ENDPOINT", srv.URL)
 	t.Setenv("S3_ACCESS_KEY", "k")
 	t.Setenv("S3_SECRET_KEY", "s")
 	s, err := newResumeStore()
@@ -66,8 +80,12 @@ func TestShareLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	u, _ := url.Parse(link)
-	if u.Host != "s3.example.com" || u.Path != "/portfolio-files/resumes/prod/abc__cv.pdf" || u.Query().Get("X-Amz-Expires") != "86400" {
+	want, _ := url.Parse(srv.URL)
+	if u.Host != want.Host || u.Path != "/portfolio-files/resumes/prod/abc__cv.pdf" || u.Query().Get("X-Amz-Expires") != "86400" {
 		t.Errorf("unexpected link %s", link)
+	}
+	if _, err := s.shareLink(context.Background(), "/resumes/prod/gone__cv.pdf"); err == nil {
+		t.Error("presigned a link to an object that does not exist")
 	}
 	if _, err := s.shareLink(context.Background(), "/resumes/dev/abc__cv.pdf"); err == nil {
 		t.Error("presigned a key outside this environment's folder")

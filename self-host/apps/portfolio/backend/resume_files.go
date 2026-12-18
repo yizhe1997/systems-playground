@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"mime"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -44,7 +45,7 @@ func appEnv() string {
 // SeaweedFS bucket (same S3_ENDPOINT/S3_BUCKET), so without this split they'd
 // share one folder. Kept in the leading-slash form the Filebrowser era used
 // (ResumeFile.Path, and any "active resume" an admin picked, look like
-// "/resumes/prod/<uuid>__cv.pdf"), so stored paths survive the move; see
+// "/resumes/prod/<uuid>__cv.pdf"), so the frontend needed no change; see
 // resumeObjectKey for the bucket key.
 func resumeFilesDir() string {
 	if appEnv() == "production" {
@@ -153,6 +154,18 @@ func (s *resumeStore) ensure(ctx context.Context) error {
 func (s *resumeStore) shareLink(ctx context.Context, path string) (string, error) {
 	key, err := resumeObjectKey(path)
 	if err != nil {
+		return "", err
+	}
+	// Presigning never checks the object exists, and the approve dialog
+	// preselects the saved "active resume" path, which can outlive its file
+	// (deleted, or from before the move off Filebrowser). Without this check
+	// the requester would be emailed a link that 404s.
+	statCtx, cancel := context.WithTimeout(ctx, s3CallTimeout)
+	defer cancel()
+	if _, err := s.c.StatObject(statCtx, s.bucket, key, minio.StatObjectOptions{}); err != nil {
+		if minio.ToErrorResponse(err).StatusCode == http.StatusNotFound {
+			return "", fmt.Errorf("the file is no longer in storage - pick another resume")
+		}
 		return "", err
 	}
 	u, err := s.c.PresignedGetObject(ctx, s.bucket, key, shareLinkExpiry, nil)
