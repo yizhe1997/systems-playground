@@ -49,7 +49,7 @@ type Post struct {
 	ContentTarget string `json:"content_target"`
 	// Content is the markdown body itself, stored inline - only meaningful
 	// when SourceType is "native". Previously native posts pointed at a
-	// file in the separate Filebrowser volume; that split write path (file
+	// file in a separate Filebrowser volume; that split write path (file
 	// exists or doesn't, independently of whether the post record itself
 	// was ever saved) was the source of the "Open Editor" 404s and the
 	// unanswerable "what happens to the file on a source-type switch"

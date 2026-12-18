@@ -37,9 +37,10 @@ Each was previously a plain GitHub Secret/Variable and is now fetched live via `
 | `SMTP_EMAIL` | portfolio | Yes | — |
 | `SMTP_PASSWORD` | portfolio | Yes | — |
 | `RESUME_WEBHOOK_URL` | portfolio | Yes | — |
-| `FILEBROWSER_PUBLIC_URL` | portfolio | Yes | — |
-| `FILEBROWSER_ADMIN_USERNAME` | portfolio | Yes | — |
-| `FILEBROWSER_ADMIN_PASSWORD` | portfolio | Yes | — |
+| `SEAWEEDFS_S3_ACCESS_KEY` | shared: seaweedfs, portfolio, tradecraft | Yes | — |
+| `SEAWEEDFS_S3_SECRET_KEY` | same as above | Yes | — |
+| `PORTFOLIO_S3_ACCESS_KEY` | portfolio (its own SeaweedFS key, optional) | No | `SEAWEEDFS_S3_ACCESS_KEY` |
+| `PORTFOLIO_S3_SECRET_KEY` | portfolio | No | `SEAWEEDFS_S3_SECRET_KEY` |
 | `NEXTAUTH_SECRET` | portfolio | Yes | — |
 | `NEXTAUTH_URL` | portfolio | Yes | — |
 | `GOOGLE_CLIENT_ID` | portfolio | Yes | — |

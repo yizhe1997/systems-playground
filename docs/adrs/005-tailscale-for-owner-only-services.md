@@ -30,7 +30,7 @@ dsh keeps two independent layers, as ADR 004 requires: tailnet membership (Googl
 - Seven hostnames leave the public internet (`dsh`, `litellm`, `memory-ui`, then `grafana`, `penpot`, `s3-admin`, then `n8n`), and Infisical, never public, becomes reachable from your devices. There is no edge policy to delete or mis-scope.
 - Adding the next owner-only service is one sidecar block, with no dashboard steps.
 - Services that have their own login moved too (Grafana, Penpot, the SeaweedFS admin UI): a login on the internet still faces password guessing and any pre-auth bug in the app, and Penpot's config leaves sign-up open. Off the internet, none of that is reachable.
-- Still public on purpose: `kuma` (a published status page), `files` (Filebrowser, being retired for SeaweedFS), the `s3` and `memory` APIs (keyed, called from outside), `portfolio`, `tradecraft`. n8n webhooks moved with n8n: outside services can no longer call them unless `N8N_PUBLIC=true`.
+- Still public on purpose: `kuma` (a published status page), the `s3` and `memory` APIs (keyed, called from outside; `s3` also serves the portfolio's presigned resume links), `portfolio`, `tradecraft`. n8n webhooks moved with n8n: outside services can no longer call them unless `N8N_PUBLIC=true`.
 - Login is the identity provider's, with its second factor, instead of an email PIN.
 - About 30 lines of label validation and four of its tests are gone.
 

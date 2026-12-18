@@ -20,7 +20,7 @@ const fetcher = async (url: string): Promise<ResumeFile[]> => {
   return body || [];
 };
 
-// Filebrowser is a separate, optional service - reachable, misconfigured, or
+// File storage (the SeaweedFS bucket) is a separate infra service - reachable, misconfigured, or
 // entirely absent are all real states this widget needs to render cleanly
 // rather than silently failing or leaving the admin looking at a blank list.
 export default function ResumeFileUpload({

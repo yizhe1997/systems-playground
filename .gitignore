@@ -12,5 +12,3 @@ self-host/infra/scripts/.env
 .next/
 self-host/apps/portfolio/backend/api
 
-# Filebrowser local storage (runtime data, not the docker-compose.yml)
-self-host/infra/filebrowser/data/

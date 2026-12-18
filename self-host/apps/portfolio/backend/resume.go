@@ -22,7 +22,8 @@ import (
 //   - resume_model.go: the ResumeRequest data model and SQLite persistence
 //   - resume_retention.go: the 30-day retention sweep
 //   - resume_notify.go: outbound notifications - Discord webhook,
-//     Filebrowser share links, and email templating/sending
+//     and email templating/sending (the presigned resume links themselves
+//     come from resume_files.go)
 //   - sse.go: the live-status-push hub used by the /stream route below
 //   - triage.go: the AI triage call, invoked here via runTriage() but
 //     otherwise independent
@@ -223,7 +224,7 @@ func RegisterResumeRoutes(app *fiber.App) {
 			Action      string   `json:"action"` // "approve" or "reject"
 			Subject     string   `json:"subject"`
 			Body        string   `json:"body"`
-			ResumePaths []string `json:"resumePaths"` // Filebrowser paths to attach - required for "approve"
+			ResumePaths []string `json:"resumePaths"` // "/resumes/<env>/<file>" paths to attach - required for "approve"
 		}
 		var payload ActionPayload
 		if err := c.BodyParser(&payload); err != nil {
@@ -260,10 +261,14 @@ func RegisterResumeRoutes(app *fiber.App) {
 
 			targetReq.Status = "approved"
 
-			// 1. Ask Filebrowser for a 24h expiring link per selected resume
+			// 1. Presign a 24h expiring link per selected resume
+			store, err := getResumeStore()
+			if err != nil {
+				return c.Status(500).JSON(fiber.Map{"error": fmt.Sprintf("Resume file storage is misconfigured: %v", err)})
+			}
 			links := make([]ResumeLink, 0, len(payload.ResumePaths))
 			for _, path := range payload.ResumePaths {
-				url, err := generateFilebrowserShareLink(path)
+				url, err := store.shareLink(ctx, path)
 				if err != nil {
 					log.Printf("❌ Failed to generate share link for %s: %v", path, err)
 					return c.Status(500).JSON(fiber.Map{"error": fmt.Sprintf("Failed to generate a secure link for %s: %v", storedFilenameToDisplayName(filepath.Base(path)), err)})

@@ -217,7 +217,7 @@ done
 
 # --- 4. Known bind-mounted host paths that hold real state, not covered by a Docker volume ---
 # Empty today — no app persists anything to a plain host path instead of a named volume. Add a
-# line here the day one does, matching the infra layer's Filebrowser/Infisical entries.
+# line here the day one does, matching the infra layer's Infisical entry.
 declare -A BIND_PATHS=()
 echo "[*] Backing up known bind-mounted paths..."
 for NAME in "${!BIND_PATHS[@]}"; do

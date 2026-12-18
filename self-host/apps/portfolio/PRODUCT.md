@@ -20,7 +20,7 @@ The differentiator is a real, working, self-hosted platform (this portfolio's ow
 
 ## Operating Context
 
-Self-hosted deployment on a limited-RAM host (Docker Compose). Go/Fiber backend + Next.js 16 frontend. Content is CMS-driven: projects and documents are unified into one content type (no separate "Documents" section). Resume access is gated behind a request-and-admin-approval flow (email notification + Filebrowser expiring share link on approval). Admin dashboard is role-gated via NextAuth + Google OAuth.
+Self-hosted deployment on a limited-RAM host (Docker Compose). Go/Fiber backend + Next.js 16 frontend. Content is CMS-driven: projects and documents are unified into one content type (no separate "Documents" section). Resume access is gated behind a request-and-admin-approval flow (email notification + 24h presigned S3 link on approval). Admin dashboard is role-gated via NextAuth + Google OAuth.
 
 ## Capabilities and Constraints
 
