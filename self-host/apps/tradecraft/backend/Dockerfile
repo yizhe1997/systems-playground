@@ -6,7 +6,7 @@ COPY . .
 # timetzdata embeds the time-zone database, so zone names work in this minimal image
 RUN CGO_ENABLED=0 go build -tags timetzdata -o /out/api ./cmd/api
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN adduser -D -u 10001 app
 COPY --from=build /out/api /usr/local/bin/api
 USER app
