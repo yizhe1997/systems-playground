@@ -47,7 +47,7 @@ networks:
 
 services:
   penpot-frontend:
-    image: "penpotapp/frontend:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/frontend:${PENPOT_VERSION:-2.20}"
     restart: unless-stopped
     ports:
       # Direct host access (local/LAN), alongside the ts-penpot sidecar below that serves your other
@@ -106,7 +106,7 @@ services:
       - penpot
 
   penpot-backend:
-    image: "penpotapp/backend:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/backend:${PENPOT_VERSION:-2.20}"
     restart: unless-stopped
     volumes:
       - penpot_assets:/opt/data/assets
@@ -132,7 +132,7 @@ services:
       PENPOT_SMTP_SSL: "false"
 
   penpot-admin-console:
-    image: "penpotapp/admin-console:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/admin-console:${PENPOT_VERSION:-2.20}"
     restart: unless-stopped
     depends_on:
       penpot-postgres:
@@ -144,13 +144,13 @@ services:
       PENPOT_INTERNAL_URI: http://penpot-frontend:8080
 
   penpot-mcp:
-    image: "penpotapp/mcp:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/mcp:${PENPOT_VERSION:-2.20}"
     restart: unless-stopped
     networks:
       - penpot
 
   penpot-exporter:
-    image: "penpotapp/exporter:${PENPOT_VERSION:-2.18}"
+    image: "penpotapp/exporter:${PENPOT_VERSION:-2.20}"
     restart: unless-stopped
     depends_on:
       penpot-valkey:
