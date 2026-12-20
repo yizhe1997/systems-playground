@@ -1,6 +1,6 @@
 FROM node:26-bookworm-slim
 
-ARG DSH_VERSION=0.1.5-rc.2
+ARG DSH_VERSION=0.1.5-rc.3
 # npm --before installs the dependency versions that existed on this date. Only the top-level package is pinned by
 # DSH_VERSION; its sub-packages float, and rc.3 of them (published after this date) moved the files that
 # patch-remote-settings.js edits and broke the build. Move this date forward only together with that patch.
