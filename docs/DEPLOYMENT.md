@@ -252,6 +252,7 @@ The workflows involved, all under `.github/workflows/`:
 | `dsh-send-link.yml` | Manual only (`workflow_dispatch`) | Reads dsh's launch link on the host and posts it to a private Discord webhook (`DSH_LINK_WEBHOOK_URL` in Infisical), masked in the run log, so a new browser can be enrolled without shell access; when dsh is published it also includes a loopback link (host machine only) as a fallback for model and settings editing |
 | `deploy-app-scripts.yml` | `Test Apps Scripts` (`test-apps-scripts.yml`) passes on `main` | Copies `wsl-startup.sh`/`wsl-shutdown.sh`/`wsl-backup.sh`/`pg-restore.sh` to `$APP_BASE_DIR` — gated on tests passing first, unlike most other rows here |
 | `deploy-infra-scripts.yml` | `Test Infra Scripts` (`test-infra-scripts.yml`) passes on `main` | Same, to `$INFRA_BASE_DIR` — gated on tests passing first, unlike most other rows here |
+| `renovate.yml` | Every 6 hours, or manual (`workflow_dispatch`) | Runs Renovate on a GitHub-hosted runner, which opens image-update PRs (see [Image updates](#image-updates)) |
 | `deploy-infra-uptime-kuma.yml`, `deploy-infra-infisical.yml`, `deploy-infra-registry.yml`, `deploy-infra-observability.yml` | Its own `self-host/infra/<service>/**` changes | Copies that service's compose file to the host and restarts it |
 
 Setup steps (`make bootstrap` downloads and extracts the runner binary for you — steps 1-2 and the `config.sh`/`svc.sh` commands in step 3 still require the GitHub UI and a fresh token, so stay manual):
@@ -284,7 +285,14 @@ Setup steps (`make bootstrap` downloads and extracts the runner binary for you �
 Nothing on the host updates itself. There are two paths:
 
 *   **Our own images** (portfolio, tradecraft, n8n, dsh): a `build-*` workflow pushes `:latest` to the registry, then the matching `deploy-*` workflow runs `docker compose pull && up -d`.
-*   **Third-party images** are pinned to exact versions in the compose files and Dockerfiles. Renovate ([`renovate.json`](../renovate.json), via the Renovate GitHub App) opens a PR for each newer version. Merging it triggers the service's deploy workflow like any other change. Patch bumps of a few stateless images (tailscale, the exporters, mailpit, mcp-grafana, registry, uptime-kuma, redis) merge on their own. Stateful and secret-holding services (hindsight, seaweedfs, infisical, litellm, postgres) are labelled `stateful` and always wait for review. A Postgres major bump only gets a PR once you approve it on Renovate's Dependency Dashboard issue, because it needs a dump/restore or `pg_upgrade`, not just a tag change.
+*   **Third-party images** are pinned to exact versions in the compose files and Dockerfiles. Renovate ([`renovate.json`](../renovate.json)) opens a PR for each newer version. Merging it triggers the service's deploy workflow like any other change. Patch bumps of a few stateless images (tailscale, the exporters, mailpit, mcp-grafana, registry, uptime-kuma, redis) merge on their own. Stateful and secret-holding services (hindsight, seaweedfs, infisical, litellm, postgres) are labelled `stateful` and always wait for review. A Postgres major bump only gets a PR once you approve it on Renovate's Dependency Dashboard issue, because it needs a dump/restore or `pg_upgrade`, not just a tag change.
+
+Renovate runs as our own scheduled workflow ([`renovate.yml`](../.github/workflows/renovate.yml), every 6 hours on a GitHub-hosted runner), not Mend's hosted app, so no outside account or service is involved. After ticking a box on the Dependency Dashboard, run **Actions → Renovate → Run workflow** if you don't want to wait for the next scheduled run. One-time setup:
+
+1.  GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Resource owner: you. Repository access: **Only select repositories → `systems-playground`**. Set an expiry you'll remember to renew; when it expires, Renovate runs start failing in the Actions tab.
+2.  Repository permissions, all **Read and write**: **Contents**, **Pull requests**, **Issues**, **Commit statuses**. Metadata (read) is added automatically. Leave everything else at No access.
+3.  Repo → **Settings → Secrets and variables → Actions → New repository secret**, name `RENOVATE_TOKEN`, and paste the token there.
+4.  **Actions → Renovate → Run workflow** once. It should finish green and open a **Dependency Dashboard** issue.
 
 Watchtower used to do this. It was removed because it only pulls a newer image under the *same* tag, so it never moved a pinned version, and the deploy workflows already pull our own images.
 
