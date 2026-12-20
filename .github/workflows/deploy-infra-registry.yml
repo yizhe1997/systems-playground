@@ -4,6 +4,7 @@ on:
     branches:
       - main
     paths:
+      - 'self-host/infra/registry/**'
       - '.github/workflows/deploy-infra-registry.yml'
   workflow_dispatch:
 
