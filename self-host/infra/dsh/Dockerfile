@@ -2,9 +2,10 @@ FROM node:26-bookworm-slim
 
 ARG DSH_VERSION=0.1.5-rc.3
 # npm --before installs the dependency versions that existed on this date. Only the top-level package is pinned by
-# DSH_VERSION; its sub-packages float, and rc.3 of them (published after this date) moved the files that
-# patch-remote-settings.js edits and broke the build. Move this date forward only together with that patch.
-ARG DSH_DEPS_BEFORE=2026-09-20T12:00:00Z
+# DSH_VERSION; its ~240 @deepseek-ai sub-packages float, so a later sub-package release can change the files
+# patch-remote-settings.js edits. Set it just after the last sub-package of DSH_VERSION was published (they trail the
+# top-level package by hours), and move it only together with a check that the patch still applies.
+ARG DSH_DEPS_BEFORE=2026-09-23T00:00:00Z
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends socat curl git ripgrep ca-certificates \
