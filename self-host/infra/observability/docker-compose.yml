@@ -1,6 +1,6 @@
 services:
   loki:
-    image: grafana/loki:3.1.1
+    image: grafana/loki:3.7.11
     container_name: observability-loki
     command: -config.file=/etc/loki/local-config.yaml
     volumes:
@@ -13,7 +13,7 @@ services:
   # Ships every container's Docker logs to Loki via Docker service discovery - no per-service
   # config needed, new containers on this host are picked up automatically.
   promtail:
-    image: grafana/promtail:3.1.1
+    image: grafana/promtail:3.6.11
     container_name: observability-promtail
     command: -config.file=/etc/promtail/config.yaml
     volumes:
@@ -25,7 +25,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v2.54.1
+    image: prom/prometheus:v2.55.1
     container_name: observability-prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -51,7 +51,7 @@ services:
   # connection, e.g. Redis, Grafana, goes through a host-published port too), so this follows that
   # existing precedent instead of introducing new plumbing.
   tempo:
-    image: grafana/tempo:2.6.1
+    image: grafana/tempo:2.10.11
     container_name: observability-tempo
     command: -config.file=/etc/tempo/tempo.yaml
     volumes:
@@ -93,7 +93,7 @@ services:
   # a homelab that doesn't add new mounts often, and safer than shipping a config confirmed broken
   # in at least one real environment.
   node-exporter:
-    image: prom/node-exporter:v1.8.2
+    image: prom/node-exporter:v1.13.1
     container_name: observability-node-exporter
     command:
       - --path.rootfs=/host
@@ -106,7 +106,7 @@ services:
   # React dev-server default, so it would collide the moment anyone runs `npm run dev` for the
   # portfolio frontend locally on this host while this stack is up.
   grafana:
-    image: grafana/grafana:11.2.0
+    image: grafana/grafana:11.6.16
     container_name: observability-grafana
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
