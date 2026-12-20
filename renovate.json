@@ -123,14 +123,16 @@
       "automerge": false
     },
     {
-      "description": "DSH_DEPS_BEFORE pins dsh sub-packages to a date, and patch-remote-settings.js edits files they ship. A version bump usually needs both moved too.",
+      "description": "dsh only publishes alpha/rc builds, so follow its newest rc line instead of staying inside the pinned prerelease. DSH_DEPS_BEFORE pins sub-packages to a date and patch-remote-settings.js edits files they ship; a bump needs both checked.",
       "matchPackageNames": [
         "@deepseek-ai/dsh"
       ],
       "automerge": false,
       "prBodyNotes": [
-        "**Move `DSH_DEPS_BEFORE` forward and re-check `patch-remote-settings.js` with this bump, or the build may break.**"
-      ]
+        "**Move `DSH_DEPS_BEFORE` to just after the last `@deepseek-ai/*` sub-package of this version was published (they trail by hours), then check `patch-remote-settings.js` still applies. Otherwise the build fails.**"
+      ],
+      "ignoreUnstable": false,
+      "allowedVersions": "!/-alpha/"
     },
     {
       "description": "Hold stateful and secret-holding services for a human, with a label to spot them.",
