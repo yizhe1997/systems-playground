@@ -5,6 +5,8 @@
   "enabledManagers": ["docker-compose", "dockerfile", "custom.regex"],
   "ignorePaths": ["**/vendor/**", ".claude/**", "self-host/apps/_template/**", "self-host/infra/_template/**"],
   "minimumReleaseAge": "3 days",
+  "prHourlyLimit": 0,
+  "gitAuthor": "Renovate (self-hosted) <81303202+yizhe1997@users.noreply.github.com>",
   "customManagers": [
     {
       "customType": "regex",
