@@ -51,7 +51,7 @@ services:
   # connection, e.g. Redis, Grafana, goes through a host-published port too), so this follows that
   # existing precedent instead of introducing new plumbing.
   tempo:
-    image: grafana/tempo:2.10.11
+    image: grafana/tempo:3.1.2
     container_name: observability-tempo
     command: -config.file=/etc/tempo/tempo.yaml
     volumes:
