@@ -1,6 +1,6 @@
 FROM node:26-bookworm-slim
 
-ARG DSH_VERSION=0.1.5-rc.3
+ARG DSH_VERSION=0.3.0-rc.4
 # npm --before installs the dependency versions that existed on this date. Only the top-level package is pinned by
 # DSH_VERSION; its ~240 @deepseek-ai sub-packages float, so a later sub-package release can change the files
 # patch-remote-settings.js edits. Set it just after the last sub-package of DSH_VERSION was published (they trail the
