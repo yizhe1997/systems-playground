@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim
+FROM node:26-bookworm-slim
 
 ARG DSH_VERSION=0.1.5-rc.2
 # npm --before installs the dependency versions that existed on this date. Only the top-level package is pinned by

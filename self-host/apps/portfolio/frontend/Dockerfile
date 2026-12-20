@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Node 24 (active LTS, supported to 2028-04-30). Node 20 reached end-of-life on 2026-04-30.
-FROM node:24-alpine AS base
+# Node 26 (LTS since 2026-10, supported to 2029-04-30). Renovate bumps it.
+FROM node:26-alpine AS base
 
 # Install dependencies only when needed
 FROM base AS deps
