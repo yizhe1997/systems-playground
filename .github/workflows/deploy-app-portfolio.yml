@@ -52,7 +52,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Install Infisical CLI
         # No sudo/apt: self-hosted runner's service account very likely doesn't have passwordless

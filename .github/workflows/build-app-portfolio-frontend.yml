@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Require HOST
         # NEXT_PUBLIC_API_URL below is baked into the client bundle, so an empty HOST would ship a broken URL.
@@ -65,7 +65,7 @@ jobs:
             sh -c 'REGISTRY_HOST="${REGISTRY_HOST:-localhost:5000}"; echo "::add-mask::$REGISTRY_PASSWORD" && echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USERNAME" --password-stdin && echo "host=$REGISTRY_HOST" >> "$GITHUB_OUTPUT"'
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v4
         with:
           # docker-container driver (the default) runs buildkit in its own isolated network
           # namespace — "localhost:5000" inside it points at itself, not the host's registry,
@@ -74,7 +74,7 @@ jobs:
           driver-opts: network=host
 
       - name: Build and push Frontend Image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v7
         with:
           context: ./self-host/apps/portfolio/frontend
           file: ./self-host/apps/portfolio/frontend/Dockerfile
