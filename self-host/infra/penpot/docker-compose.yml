@@ -183,7 +183,7 @@ services:
       - POSTGRES_PASSWORD=${PENPOT_POSTGRES_PASSWORD:?set in .env}
 
   penpot-valkey:
-    image: valkey/valkey:8.1
+    image: valkey/valkey:9.2
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli ping | grep PONG"]
