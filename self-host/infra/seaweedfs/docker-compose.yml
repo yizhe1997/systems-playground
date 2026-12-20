@@ -34,7 +34,7 @@ services:
   # to tailnet devices only, on top of the UI's own login. Same settings as the sidecars in ../dsh
   # and ../hindsight.
   ts-s3-admin:
-    image: tailscale/tailscale:v1.106.4
+    image: tailscale/tailscale:v1.106.6
     restart: unless-stopped
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:-}
