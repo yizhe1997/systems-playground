@@ -1,6 +1,6 @@
 services:
   registry:
-    image: registry:2
+    image: registry:2.8.3
     container_name: registry
     restart: unless-stopped
     ports:
@@ -17,8 +17,6 @@ services:
       # The htpasswd file itself is just a static credentials file regenerated fresh on every
       # deploy (see deploy-infra-registry.yml) — no locking concerns, a plain bind mount is fine.
       - ./auth:/auth
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
 
 volumes:
   registry_data:

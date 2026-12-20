@@ -3,7 +3,8 @@
 ## Adapted from the official compose file (penpot/penpot develop/docker/images/docker-compose.yaml,
 ## fetched 2026-09-24) to this repo's conventions: secrets via .env/Infisical instead of hardcoded
 ## `penpot`/`penpot`/`change-this-insecure-key`, named local volumes (matching registry's pattern),
-## Watchtower + cloudflared-sync labels on the one service that needs to be reachable (frontend).
+## cloudflared-sync labels on the one service that needs to be reachable (frontend).
+## Renovate bumps the pinned version of all five Penpot images together.
 ##
 ## MCP note: `penpot-mcp` below is Penpot's bundled MCP component, network-internal only by
 ## default (matches upstream). It is NOT automatically usable by an external Claude Code session —
@@ -65,7 +66,6 @@ services:
       <<: [*penpot-flags, *penpot-http-body-size, *penpot-public-uri]
       PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
     labels:
-      - "com.centurylinklabs.watchtower.enable=true"
       # Optional public route, off by default (ADR 005). Only the repo variable PENPOT_PUBLIC=true
       # renders a hostname; cloudflared-sync.sh then publishes penpot.<HOST> through the tunnel to the
       # host port above, and the deploy makes that the PENPOT_PUBLIC_URI. Otherwise the label is

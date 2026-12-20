@@ -27,7 +27,7 @@ There is no root-level compose file — each project under `self-host/apps/` run
     *   **Public Landing Page & Admin UI:** `http://localhost:8086`
     *   **Golang API:** `http://localhost:8085/health`
 
-`docker-compose.override.yml` is auto-loaded for local dev (builds from source). Production/self-hosted runs instead merge `docker-compose.prod.yml` (pre-built images from the self-hosted registry + Watchtower labels) — see [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
+`docker-compose.override.yml` is auto-loaded for local dev (builds from source). Production/self-hosted runs instead merge `docker-compose.prod.yml` (pre-built images from the self-hosted registry) — see [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
 
 Other projects under `self-host/apps/<slug>/` follow the same pattern; see each project's own `README.md`.
 

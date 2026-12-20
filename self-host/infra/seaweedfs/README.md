@@ -9,4 +9,4 @@ over Garage for many-small-files workloads and the built-in UI.
 - **Secrets** (Infisical, `prod`): `SEAWEEDFS_S3_ACCESS_KEY`, `SEAWEEDFS_S3_SECRET_KEY`, `SEAWEEDFS_ADMIN_PASSWORD`. Optional repo var `SEAWEEDFS_BUCKETS` (comma-separated, pre-created on start).
 - **Data** — named volume `seaweedfs_data`, not plain files on the host. The nightly infra `wsl-backup.sh` tars it with the other infra volumes (a live copy, not quiesced).
 - **Buckets in use** — `portfolio-files` (resume uploads; emailed links are 24h presigned URLs, [portfolio ADR 007](../../apps/portfolio/adrs/007-seaweedfs-resume-storage.md)) and `tradecraft-images`. Both are made on first use. Presigned links are signed for `s3.<HOST>`, so changing `S3_SUBDOMAIN` breaks links already sent.
-- **Image** is pinned and not watchtower-managed. Bump the tag in `docker-compose.yml` on purpose.
+- **Image** is pinned. Renovate opens a PR for a new version (never auto-merged); bump on purpose.

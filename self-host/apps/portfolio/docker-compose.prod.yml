@@ -1,5 +1,5 @@
 # Production Override
-# Use this when running via Watchtower or pulling pre-built images.
+# Use this when pulling pre-built images (what the deploy workflow does).
 # Run with: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 services:
@@ -15,7 +15,6 @@ services:
     ports:
       - "18085:8080"
     labels:
-      - "com.centurylinklabs.watchtower.enable=true"
       # Picked up automatically by self-host/infra/scripts/cloudflared-sync.sh - already live at
       # this hostname via a manually-added config.yml entry; migrating it to a label here means
       # the automated sync now owns it going forward instead.
@@ -36,7 +35,6 @@ services:
     ports:
       - "18086:3000"
     labels:
-      - "com.centurylinklabs.watchtower.enable=true"
       - cloudflare.tunnel.hostname=${PORTFOLIO_SUBDOMAIN:-portfolio}.${HOST:?HOST must be set}
       - cloudflare.tunnel.port=18086
   redis:

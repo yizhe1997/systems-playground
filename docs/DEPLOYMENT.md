@@ -1,6 +1,6 @@
 # Deployment Guide
 
-This guide documents how to deploy the Systems Playground onto a self-managed Ubuntu host, leveraging automated startup scripts, Cloudflare Tunnels, and Watchtower for CI/CD.
+This guide documents how to deploy the Systems Playground onto a self-managed Ubuntu host, leveraging automated startup scripts, Cloudflare Tunnels, and GitHub Actions for CI/CD. Image updates come as Renovate PRs (see [Image updates](#image-updates)).
 
 **Who this is for:** you have (or are about to make) your own fork of this repo and want to deploy it as your own running instance. Every command below deploys *your* copy — nothing here talks to the original author's server.
 
@@ -52,8 +52,6 @@ $INFRA_BASE_DIR (e.g. /home/yizhe/infra)
 │   └── docker-compose.yml
 ├── uptime-kuma/                                        
 │   └── docker-compose.yml                              
-├── watchtower/
-│   └── docker-compose.yml
 ├── n8n/
 │   └── docker-compose.yml
 └── ...                   (any subdirectory with a docker-compose.yml is auto-discovered)
@@ -70,7 +68,7 @@ $APP_BASE_DIR (e.g. /home/yizhe/apps)
 └── ...                   (each future app gets its own top-level directory here)
 ```
 
-*   **`$INFRA_BASE_DIR`**: platform-wide services — the secrets manager (`infisical`), the self-hosted image registry (`registry`), Cloudflare (`cloudflared`, installed directly on the host, not containerized), monitoring (`uptime-kuma`), auto-updates (`watchtower` — watches for newer container image versions and restarts affected services automatically), object storage (`seaweedfs`), automation (`n8n`), and whatever gets added next. `wsl-startup.sh`/`wsl-shutdown.sh` boot/stop this whole layer as a group and auto-discover new services by directory — nothing here needs to be registered by name, so this list will grow without needing a script change (see [the scripts README](../self-host/infra/scripts/README.md) for the two services that are special-cased for startup order, and why).
+*   **`$INFRA_BASE_DIR`**: platform-wide services — the secrets manager (`infisical`), the self-hosted image registry (`registry`), Cloudflare (`cloudflared`, installed directly on the host, not containerized), monitoring (`uptime-kuma`), object storage (`seaweedfs`), automation (`n8n`), and whatever gets added next. `wsl-startup.sh`/`wsl-shutdown.sh` boot/stop this whole layer as a group and auto-discover new services by directory — nothing here needs to be registered by name, so this list will grow without needing a script change (see [the scripts README](../self-host/infra/scripts/README.md) for the two services that are special-cased for startup order, and why).
 *   **`$APP_BASE_DIR`**: the actual showcase applications (`portfolio`, and any future ones — named after the app itself, e.g. `self-host/apps/<app-slug>`, not the `systems-playground` repo they all live in). These come online *after* the infra layer — its own `wsl-startup.sh`/`wsl-shutdown.sh` pair (deployed by `deploy-app-scripts.yml`, mirroring the infra layer's) auto-discovers and boots/stops every app the same way, ordered after infra by its own systemd unit (section 2). Every app container also carries `restart: unless-stopped` independently, which is what actually survives a Docker-daemon-only restart (no full reboot) without needing this script to run again.
 
 **In-repo source of these files:** `wsl-startup.sh`/`wsl-shutdown.sh` live at `self-host/infra/scripts/`, copied flat into `$INFRA_BASE_DIR/` by `deploy-infra-scripts.yml`. Every other infra service's compose file is copied the same way by its own `deploy-infra-<slug>.yml` into `$INFRA_BASE_DIR/<slug>/`. The portfolio app's compose files are copied by `deploy-app-portfolio.yml` into `$APP_BASE_DIR/portfolio/` (from `self-host/apps/portfolio/` in the repo). There is no `/wsl-reference-setup` directory in this repo — `self-host/infra/` and `self-host/apps/` **are** the reference source.
@@ -254,7 +252,7 @@ The workflows involved, all under `.github/workflows/`:
 | `dsh-send-link.yml` | Manual only (`workflow_dispatch`) | Reads dsh's launch link on the host and posts it to a private Discord webhook (`DSH_LINK_WEBHOOK_URL` in Infisical), masked in the run log, so a new browser can be enrolled without shell access; when dsh is published it also includes a loopback link (host machine only) as a fallback for model and settings editing |
 | `deploy-app-scripts.yml` | `Test Apps Scripts` (`test-apps-scripts.yml`) passes on `main` | Copies `wsl-startup.sh`/`wsl-shutdown.sh`/`wsl-backup.sh`/`pg-restore.sh` to `$APP_BASE_DIR` — gated on tests passing first, unlike most other rows here |
 | `deploy-infra-scripts.yml` | `Test Infra Scripts` (`test-infra-scripts.yml`) passes on `main` | Same, to `$INFRA_BASE_DIR` — gated on tests passing first, unlike most other rows here |
-| `deploy-infra-uptime-kuma.yml`, `deploy-infra-watchtower.yml`, `deploy-infra-infisical.yml`, `deploy-infra-registry.yml`, `deploy-infra-observability.yml` | Its own `self-host/infra/<service>/**` changes | Copies that service's compose file to the host and restarts it |
+| `deploy-infra-uptime-kuma.yml`, `deploy-infra-infisical.yml`, `deploy-infra-registry.yml`, `deploy-infra-observability.yml` | Its own `self-host/infra/<service>/**` changes | Copies that service's compose file to the host and restarts it |
 
 Setup steps (`make bootstrap` downloads and extracts the runner binary for you — steps 1-2 and the `config.sh`/`svc.sh` commands in step 3 still require the GitHub UI and a fresh token, so stay manual):
 
@@ -280,6 +278,15 @@ Setup steps (`make bootstrap` downloads and extracts the runner binary for you �
 *   **> 24 Hours Offline:** GitHub Actions cancels queued jobs after 24 hours. If the host is off for a week, you will need to manually trigger the deployment. Go to your repository's **Actions** tab -> **Instant Deploy (Self-Hosted)** -> click **Run workflow** to force the host to sync the latest code and images.
 
 **✅ Verify this worked:** on GitHub, go to **Settings → Actions → Runners** — your runner should show as **Idle** with a green dot. Push a trivial change to a path one of the workflows in the table above watches (or use **Actions → Instant Deploy (Self-Hosted) → Run workflow** to trigger one manually) and confirm the run appears and finishes green. Once that's done, `$APP_BASE_DIR/portfolio` should be populated and `docker ps` should show the portfolio's containers running — visiting the hostname you configured in section 1's `config.yml` should now actually reach it.
+
+### Image updates
+
+Nothing on the host updates itself. There are two paths:
+
+*   **Our own images** (portfolio, tradecraft, n8n, dsh): a `build-*` workflow pushes `:latest` to the registry, then the matching `deploy-*` workflow runs `docker compose pull && up -d`.
+*   **Third-party images** are pinned to exact versions in the compose files and Dockerfiles. Renovate ([`renovate.json`](../renovate.json), via the Renovate GitHub App) opens a PR for each newer version. Merging it triggers the service's deploy workflow like any other change. Patch bumps of a few stateless images (tailscale, the exporters, mailpit, mcp-grafana, registry, uptime-kuma, redis) merge on their own. Stateful and secret-holding services (hindsight, seaweedfs, infisical, litellm, postgres) are labelled `stateful` and always wait for review. A Postgres major bump only gets a PR once you approve it on Renovate's Dependency Dashboard issue, because it needs a dump/restore or `pg_upgrade`, not just a tag change.
+
+Watchtower used to do this. It was removed because it only pulls a newer image under the *same* tag, so it never moved a pinned version, and the deploy workflows already pull our own images.
 
 ---
 

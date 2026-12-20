@@ -21,7 +21,7 @@ systems-playground/
 
 - [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) — local development workflow.
 - [`docs/MONOREPO_GUIDE.md`](docs/MONOREPO_GUIDE.md) — architecture boundaries and project structure for this monorepo.
-- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — self-hosted deployment guide (any Ubuntu 22.04+ host, Cloudflare Tunnel, CI/CD, Watchtower).
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — self-hosted deployment guide (any Ubuntu 22.04+ host, Cloudflare Tunnel, CI/CD, Renovate).
 - [`docs/adrs/`](docs/adrs/) — platform/monorepo-wide architecture decision records. Project-specific ADRs live with their project (e.g. [`self-host/apps/portfolio/adrs/`](self-host/apps/portfolio/adrs/)).
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — PR/commit process, coding standards, security expectations.
 - [`self-host/apps/portfolio/README.md`](self-host/apps/portfolio/README.md) — the portfolio project itself: what it demonstrates, quick start, and the live site's content draft.
@@ -33,6 +33,6 @@ systems-playground/
 * **Platform backend control plane:** Go 1.25 / Fiber
 * **Platform frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4
 * **Showcase infrastructure:** Docker, Redis, SQLite
-* **Deployment:** Self-hosted on any Ubuntu 22.04+ host (bare metal, VM, cloud, or WSL2 — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) via Docker Compose, GitHub Actions self-hosted runner, and Watchtower
+* **Deployment:** Self-hosted on any Ubuntu 22.04+ host (bare metal, VM, cloud, or WSL2 — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) via Docker Compose, GitHub Actions self-hosted runner, and Renovate
 
 Individual showcase projects may use their own stack — see each project's `README.md` under `self-host/apps/`.

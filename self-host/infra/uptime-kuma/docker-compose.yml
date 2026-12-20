@@ -1,13 +1,12 @@
 services:
   uptime-kuma:
-    image: louislam/uptime-kuma:2
+    image: louislam/uptime-kuma:2.5.13
     container_name: uptime-kuma
     volumes:
       - uptime_kuma_data:/app/data
     ports:
       - "3001:3001"
     labels:
-      - com.centurylinklabs.watchtower.enable=true
       # Migrated off Uptime Kuma's own built-in (token-based, remotely-managed) Cloudflare Tunnel
       # feature - it ran as a second, independent tunnel (kuma_tunnel) alongside this repo's own
       # locally-managed host tunnel, which was never a deliberate design choice, just incidental.

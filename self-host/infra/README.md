@@ -2,10 +2,11 @@
 
 Platform-wide infrastructure — shared across everything on the host, unlike `self-host/apps/`, which holds independently scoped showcase projects. Runs continuously; started/stopped as a group by `scripts/wsl-startup.sh` / `wsl-shutdown.sh`.
 
+**Image updates:** every third-party image is pinned to an exact version, and Renovate ([`renovate.json`](../../renovate.json)) opens a PR when a newer one is out. Merging it runs that service's normal deploy workflow. Don't use floating tags like `:latest` or `:2` for third-party images, since Renovate can't bump those. See [DEPLOYMENT.md](../../docs/DEPLOYMENT.md#image-updates).
+
 ## Current Services
 
 - **`uptime-kuma/`** — uptime monitoring.
-- **`watchtower/`** — automatic container image updates.
 - **`seaweedfs/`** — self-hosted S3-compatible object store (SeaweedFS `weed mini`) with a built-in admin UI; the shared file store (portfolio resumes, Tradecraft images). Replaced Filebrowser. See [`seaweedfs/README.md`](seaweedfs/README.md).
 - **`n8n/`** — automation.
 - **`infisical/`** — self-hosted secrets manager; every deploy workflow fetches its secrets from here at deploy time.

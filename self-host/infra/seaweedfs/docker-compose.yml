@@ -1,6 +1,6 @@
 services:
   seaweedfs:
-    # Pinned, and deliberately NOT watchtower-enabled: this holds the object store's data and index,
+    # Pinned, and Renovate PRs for it are never auto-merged: this holds the object store's data and index,
     # and a surprise upgrade can change the on-disk format. Bump the tag here on purpose, then redeploy.
     # `mini` runs master + volume + filer + S3 gateway + admin UI in this one process.
     image: chrislusf/seaweedfs:4.48

@@ -74,7 +74,7 @@ Recommended order for a full disaster-recovery restore (fresh host):
 2. Restore `bind_infisical_env.tar.gz` into `$INFRA_BASE_DIR/infisical/` first.
 3. Bring up only Infisical's `db` container and restore `pg_infisical_db.dump` with `pg-restore.sh` (see "Restoring a Postgres database"), then restore `volume_<infisical redis_data>.tar.gz` (generic recipe below).
 4. Start Infisical, confirm it's healthy (`curl http://localhost:8090/api/status` — port comes from [its docker-compose.yml](../infisical/docker-compose.yml), check there if this ever changes) before doing anything else.
-5. Restore every other infra service's volumes and bind-mounted paths in any order — n8n, SeaweedFS (its `seaweedfs_data` volume holds every bucket, including the portfolio's resumes), uptime-kuma, registry. Watchtower needs nothing restored — it only mounts the Docker socket, no persistent state. Portfolio and other apps are backed up separately — see [the apps-layer scripts README](../../apps/scripts/README.md).
+5. Restore every other infra service's volumes and bind-mounted paths in any order — n8n, SeaweedFS (its `seaweedfs_data` volume holds every bucket, including the portfolio's resumes), uptime-kuma, registry. Portfolio and other apps are backed up separately — see [the apps-layer scripts README](../../apps/scripts/README.md).
 
 ### Restoring a Docker volume
 

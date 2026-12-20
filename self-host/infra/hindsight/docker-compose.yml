@@ -18,7 +18,7 @@ services:
     restart: unless-stopped
 
   hindsight:
-    # Pinned, and deliberately NOT watchtower-enabled: this holds the memory store, and a surprise
+    # Pinned, and Renovate PRs for it are never auto-merged: this holds the memory store, and a surprise
     # minor-version bump can migrate its schema. Bump the tag here on purpose, then redeploy.
     # 1.3.0 is needed for the decision model below (hs-decide-1-flash). Starting 1.3.0 on a volume that
     # holds 1.0.0 data migrates the schema in place, which was never tried here: start from a fresh

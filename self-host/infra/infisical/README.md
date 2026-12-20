@@ -54,7 +54,6 @@ Each was previously a plain GitHub Secret/Variable and is now fetched live via `
 | `OPENROUTER_API_KEY` | dsh | One of these two is required | — |
 | `ANTHROPIC_API_KEY` | dsh | One of these two is required | — |
 | `DSH_LINK_WEBHOOK_URL` | `dsh-send-link.yml` | Only to use that workflow | — |
-| `WATCHTOWER_DISCORD_URL` | watchtower | Yes | — |
 
 A few things the table doesn't show:
 

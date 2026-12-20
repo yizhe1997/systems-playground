@@ -35,7 +35,6 @@ services:
       - n8n_data:/home/node/.n8n
     restart: unless-stopped
     labels:
-      - "com.centurylinklabs.watchtower.enable=true"
       # Optional public route, off by default (ADR 005). Only the repo variable N8N_PUBLIC=true
       # renders a hostname; cloudflared-sync.sh then publishes n8n.<HOST> through the tunnel (the
       # editor behind n8n's login, and webhooks), and the deploy makes that N8N_HOST. Otherwise the

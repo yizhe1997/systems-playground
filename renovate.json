@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Bumps pinned container images in compose files and Dockerfiles. Third-party images must use exact versions. App npm/Go deps are out of scope for now.",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["docker-compose", "dockerfile", "custom.regex"],
+  "ignorePaths": ["**/vendor/**", ".claude/**", "self-host/apps/_template/**", "self-host/infra/_template/**"],
+  "minimumReleaseAge": "3 days",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Penpot images take their tag from ${PENPOT_VERSION:-<default>}; bump the default.",
+      "managerFilePatterns": ["/(^|/)docker-compose[^/]*\\.ya?ml$/"],
+      "matchStrings": ["\"(?<depName>penpotapp/[a-z-]+):\\$\\{PENPOT_VERSION:-(?<currentValue>[0-9.]+)\\}\""],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Our own images are rebuilt and redeployed by the build-*/deploy-* workflows.",
+      "matchPackageNames": ["/^localhost:5000\\//", "/REGISTRY_HOST/"],
+      "enabled": false
+    },
+    {
+      "groupName": "observability (minor/patch)",
+      "matchFileNames": ["self-host/infra/observability/**"],
+      "matchUpdateTypes": ["minor", "patch"]
+    },
+    {
+      "groupName": "penpot",
+      "matchPackageNames": ["penpotapp/**"]
+    },
+    {
+      "groupName": "seaweedfs",
+      "description": "Infra and the tradecraft dev override pin the same version; keep them together.",
+      "matchPackageNames": ["chrislusf/seaweedfs"]
+    },
+    {
+      "groupName": "tailscale",
+      "matchPackageNames": ["tailscale/tailscale"]
+    },
+    {
+      "description": "Low-risk, stateless: merge patch bumps without review. No PR CI covers infra compose files, so don't wait for checks.",
+      "matchPackageNames": ["tailscale/tailscale", "prom/node-exporter", "gcr.io/cadvisor/cadvisor", "axllent/mailpit", "grafana/mcp-grafana", "registry", "louislam/uptime-kuma", "redis"],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "ignoreTests": true
+    },
+    {
+      "description": "A Postgres major changes the on-disk format: a tag bump alone breaks the database. Only open these PRs when asked from the Dependency Dashboard.",
+      "matchPackageNames": ["postgres", "pgvector/pgvector"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": ["**Major Postgres upgrade: needs a dump/restore or pg_upgrade, not just this tag change.**"]
+    },
+    {
+      "description": "Hold stateful and secret-holding services for a human, with a label to spot them.",
+      "matchPackageNames": ["ghcr.io/vectorize-io/hindsight", "chrislusf/seaweedfs", "infisical/infisical", "ghcr.io/berriai/litellm", "postgres", "pgvector/pgvector"],
+      "labels": ["stateful"],
+      "automerge": false
+    }
+  ]
+}

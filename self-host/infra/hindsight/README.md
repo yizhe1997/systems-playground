@@ -29,7 +29,7 @@ Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOM
 
 **Boot.** `wsl-startup.sh` runs a bare `docker compose up -d` here with no secrets. The required values carry `:?` guards, so that run fails closed instead of recreating the container with empty keys, and `restart: unless-stopped` brings the existing containers back. Manual runs on the host need the same environment: use the workflow, or `infisical run -- docker compose up -d`.
 
-**Version bumps are manual.** The image tag is pinned and the service is not watchtower-enabled, because an unattended upgrade can migrate the memory schema. Change the tag in `docker-compose.yml` and redeploy.
+**Version bumps are manual.** The image tag is pinned because an unattended upgrade can migrate the memory schema. Renovate opens a PR for a new version (labelled `stateful`, never auto-merged); review it, merge, and the deploy runs.
 
 ## Going public
 

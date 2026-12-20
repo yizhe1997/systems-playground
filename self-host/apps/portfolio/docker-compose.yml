@@ -2,7 +2,7 @@
 # This file contains the shared infrastructure definitions.
 # Do NOT run this alone; it is meant to be merged with either:
 # - docker-compose.override.yml (auto-loaded for local dev)
-# - docker-compose.prod.yml (for production/Watchtower)
+# - docker-compose.prod.yml (for production)
 
 services:
   backend:
@@ -51,12 +51,10 @@ services:
       - backend
 
   redis:
-    image: redis:alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     volumes:
       - redis_data:/data
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
 
 volumes:
   redis_data:

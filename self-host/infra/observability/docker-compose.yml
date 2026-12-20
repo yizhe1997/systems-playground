@@ -9,8 +9,6 @@ services:
     ports:
       - "3100:3100"
     restart: unless-stopped
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
 
   # Ships every container's Docker logs to Loki via Docker service discovery - no per-service
   # config needed, new containers on this host are picked up automatically.
@@ -25,8 +23,6 @@ services:
     depends_on:
       - loki
     restart: unless-stopped
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
 
   prometheus:
     image: prom/prometheus:v2.54.1
@@ -46,8 +42,6 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
 
   # Distributed tracing backend (Phase 2 - see README). Runs in monolithic/single-binary mode,
   # matching Loki's approach here - no separate ingester/querier/compactor split, appropriate at
@@ -72,8 +66,6 @@ services:
     # Deliberately not published: 3200 collided with an unidentified pre-existing process on the
     # host (root-owned, not a Docker container) - not worth chasing since nothing needs it exposed.
     restart: unless-stopped
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
 
   # Per-container resource metrics (CPU/memory/network/disk) for every container on the host.
   # Host port 8082, not cAdvisor's own default 8080 - this host's Cloudflare Tunnel config already
@@ -90,8 +82,6 @@ services:
     ports:
       - "8082:8080"
     restart: unless-stopped
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
 
   # Host-level metrics (CPU/memory/disk/network of the host itself, not just containers).
   # `pid: host` is a standard, documented requirement for this exporter to read accurate host
@@ -111,8 +101,6 @@ services:
       - /:/host:ro
     pid: host
     restart: unless-stopped
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
 
   # Host port 3030, not Grafana's own default 3000 - that's also the single most common Next.js/
   # React dev-server default, so it would collide the moment anyone runs `npm run dev` for the
@@ -133,7 +121,6 @@ services:
       - prometheus
     restart: unless-stopped
     labels:
-      - com.centurylinklabs.watchtower.enable=true
       # Optional public route, off by default (ADR 005). Only the repo variable GRAFANA_PUBLIC=true
       # renders a hostname, and cloudflared-sync.sh then publishes grafana.<HOST> through the tunnel,
       # behind Grafana's own login. Otherwise the label is empty and the sync script skips it.
