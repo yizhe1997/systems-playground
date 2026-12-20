@@ -40,7 +40,7 @@ jobs:
     name: apps wsl-startup.sh / wsl-shutdown.sh
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-apps-startup-shutdown.bats
@@ -49,7 +49,7 @@ jobs:
     name: apps wsl-backup.sh (backup + restore round trip)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-apps-backup-restore.bats

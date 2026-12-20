@@ -42,7 +42,7 @@ jobs:
     name: infra wsl-startup.sh / wsl-shutdown.sh
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-infra-startup-shutdown.bats
@@ -51,7 +51,7 @@ jobs:
     name: infra wsl-backup.sh (backup + restore round trip)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-infra-backup-restore.bats
@@ -60,7 +60,7 @@ jobs:
     name: infra cloudflared-sync.sh (labels, retired-label refusal, config validation)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-cloudflared-sync.bats

@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       - name: Install Infisical CLI
         run: |
@@ -59,14 +59,14 @@ jobs:
             sh -c 'REGISTRY_HOST="${REGISTRY_HOST:-localhost:5000}"; echo "::add-mask::$REGISTRY_PASSWORD" && echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY_HOST" -u "$REGISTRY_USERNAME" --password-stdin && echo "host=$REGISTRY_HOST" >> "$GITHUB_OUTPUT"'
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
+        uses: docker/setup-buildx-action@v4
         with:
           # Same reason as build-infra-n8n.yml: the default docker-container driver runs buildkit in its own
           # network namespace, where localhost:5000 is not the host's registry. network=host fixes the push.
           driver-opts: network=host
 
       - name: Build and push dsh image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v7
         with:
           context: ./self-host/infra/dsh
           file: ./self-host/infra/dsh/Dockerfile
@@ -76,7 +76,7 @@ jobs:
             ${{ steps.registry-auth.outputs.host }}/systems-playground-dsh:${{ github.sha }}
 
       - name: Build and push dsh gateway image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v7
         with:
           context: ./self-host/infra/dsh/gateway
           file: ./self-host/infra/dsh/gateway/Dockerfile
@@ -86,7 +86,7 @@ jobs:
             ${{ steps.registry-auth.outputs.host }}/systems-playground-dsh-gateway:${{ github.sha }}
 
       - name: Build and push dsh egress image
-        uses: docker/build-push-action@v4
+        uses: docker/build-push-action@v7
         with:
           context: ./self-host/infra/dsh/egress
           file: ./self-host/infra/dsh/egress/Dockerfile

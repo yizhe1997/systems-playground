@@ -37,7 +37,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
 
       # A push that changes this workflow AND self-host/infra/dsh/ also starts "Build and Push dsh", which deploys through
       # workflow_run once the images exist. Deploying here as well would run first, with the old images, so skip it.
