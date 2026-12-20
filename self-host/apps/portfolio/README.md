@@ -2,7 +2,7 @@
 
 A CMS-style personal portfolio by Chin Yi Zhe — projects, documentation, and resume requests, backed by a Go control plane. Previously also ran a live "playground" of real backend demo containers (Kafka/RabbitMQ/Redis widgets); retired in favor of a CMS-first design — see [ADR 004](./adrs/004-retire-live-playground.md).
 
-This is the flagship project of the [Systems Playground](../../../README.md) monorepo, living at `self-host/apps/portfolio/`.
+One of the apps in the [Systems Playground](../../../README.md) monorepo. Public at `https://portfolio.<HOST>` (API `portfolio-api.<HOST>`), deployed by *Build and Push Backend/Frontend* then *Deploy App - Portfolio*.
 
 ## Tech Stack
 
@@ -37,4 +37,4 @@ docker compose logs -f     # tail all service logs
 docker compose down        # stop the stack
 ```
 
-`docker-compose.override.yml` is auto-loaded for local dev. Production/self-hosted deploys instead merge `docker-compose.prod.yml` (pre-built images from the self-hosted registry) — see [docs/DEPLOYMENT.md](../../../docs/DEPLOYMENT.md).
+`docker-compose.override.yml` is auto-loaded for local dev. Production/self-hosted deploys instead merge `docker-compose.prod.yml` (pre-built images from the self-hosted registry) — see [deploys](../../../docs/operations/deploys.md).

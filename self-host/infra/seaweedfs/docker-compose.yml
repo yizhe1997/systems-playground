@@ -8,7 +8,7 @@ services:
     ports:
       # Loopback only. S3 (8333) reaches the internet through the Cloudflare tunnel label below; the
       # admin UI (23646, login: user "admin" + SEAWEEDFS_ADMIN_PASSWORD) only through ts-s3-admin,
-      # to tailnet devices (ADR 005). See "Host port map" in docs/DEPLOYMENT.md before changing these.
+      # to tailnet devices (ADR 005). See "Host port map" in docs/architecture/networking.md before changing these.
       - "127.0.0.1:8333:8333"
       - "127.0.0.1:23646:23646"
     environment:

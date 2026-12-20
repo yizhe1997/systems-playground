@@ -40,30 +40,9 @@ Open the launch URL once per browser; it is exchanged for a 30-day session cooki
 
 dsh and the LiteLLM admin UI are never on the public internet. Each has a Tailscale sidecar (`ts-dsh`, `ts-litellm`) that joins your tailnet as its own device and serves HTTPS only to devices signed in to your tailnet: `https://dsh.<tailnet>.ts.net` and `https://litellm.<tailnet>.ts.net`. The reasoning is in [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md). Until `TS_TAILNET` is set, both stay on the host loopback only.
 
-One-time setup (it also covers the `memory-ui`, `grafana`, `penpot`, `s3-admin`, `n8n` and `infisical` sidecars in their own stacks; the `infisical` one also needs `TS_AUTHKEY` as a GitHub secret, see its README):
+Setup: do the [one-time tailnet setup](../../../docs/architecture/networking.md#tailscale-one-time-setup) (account, MagicDNS and HTTPS, the `tag:selfhost` policy, `TS_AUTHKEY`, `TS_TAILNET`), then run *Deploy Infra - dsh*. The devices `dsh` and `litellm` appear in the Tailscale admin console. To check: from a tailnet device, `curl -s -o /dev/null -w "%{http_code}\n" https://dsh.<tailnet>.ts.net/` gives `401` (dsh's own cookie gate). From a device that is not on the tailnet, the name doesn't resolve at all.
 
-1. **Account and devices.** Sign up at tailscale.com (the free Personal plan is enough) with Google or GitHub, using that account's two-step verification. Install the client on each device you will use and sign in.
-2. **Names and certificates.** Admin console → DNS: turn on *MagicDNS* and *HTTPS Certificates*. Note the tailnet DNS name shown there (e.g. `tail1234.ts.net`).
-3. **Policy.** Admin console → Access controls. Declare the tag and let only your own devices reach it, on 443 only. Replace the default allow-all with something like:
-
-```json
-{
-  "tagOwners": { "tag:selfhost": ["autogroup:admin"] },
-  "grants": [
-    { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
-    { "src": ["autogroup:member"], "dst": ["tag:selfhost"], "ip": ["tcp:443"] }
-  ]
-}
-```
-
-   Tagged devices get no rule as a source, so the sidecars cannot open connections to your devices.
-4. **Auth key.** Admin console (`login.tailscale.com/admin`) → Settings → Keys → *Generate auth key*: reusable, not ephemeral, pre-approved, tagged `tag:selfhost`, longest expiry (90 days). In Infisical (`prod`) set `TS_AUTHKEY` to it as-is. The key is used only the first time a sidecar joins; after that its identity is in its state volume, so expiry only matters if a state volume is lost (then generate a new key). For a key that never expires, use an OAuth client instead (Settings → OAuth clients, scope *Auth Keys: write*, tag `tag:selfhost`) and set `TS_AUTHKEY` to `<client secret>?ephemeral=false&preauthorized=true`.
-5. **Tailnet name.** GitHub → Settings → Secrets and variables → Actions → *Variables*: set `TS_TAILNET` to the name from step 2, then run *Deploy Infra - dsh*. The devices `dsh` and `litellm` appear in the admin console.
-6. **Verify.** From a tailnet device, `curl -s -o /dev/null -w "%{http_code}
-" https://dsh.<tailnet>.ts.net/` gives `401` (dsh's own cookie gate). From a device that is not on the tailnet the name does not resolve at all.
-7. **Clean up the old public route.** The sync script does not delete DNS records or Access applications. In Cloudflare: delete the `dsh`, `litellm` and `memory-ui` DNS records and their Access applications. In GitHub: delete the `CF_ACCESS_TEAM`, `DSH_ACCESS_AUD`, `LITELLM_ACCESS_AUD`, `HINDSIGHT_UI_ACCESS_AUD`, `DSH_SUBDOMAIN`, `LITELLM_SUBDOMAIN` and `HINDSIGHT_UI_SUBDOMAIN` variables. `HOST` stays: the public services still use it.
-
-dsh trusts the Host `dsh.<TS_TAILNET>` (`DSH_TRUSTED_HOSTS`) and its cookie is bound to it, so open dsh by that name. Not yet checked against a real tailnet: that Serve passes the browser's Host through to dsh (if it does not, dsh answers `403` on `/api`).
+dsh trusts the Host `dsh.<TS_TAILNET>` (`DSH_TRUSTED_HOSTS`) and binds its cookie to it, so open dsh by that name. Serve passes the browser's Host through, which `/api` answering `401` rather than `403` confirms.
 
 ## Getting a launch link
 

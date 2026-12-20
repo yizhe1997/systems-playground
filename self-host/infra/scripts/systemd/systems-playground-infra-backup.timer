@@ -2,7 +2,7 @@
 # systems-playground-infra-backup.service daily. Persistent=true catches up a missed run (host
 # was off at the scheduled time) on next boot instead of silently skipping that day entirely,
 # matching this project's existing "catch up rather than skip" philosophy for offline periods
-# (see docs/DEPLOYMENT.md's queued-deploy edge case).
+# (see docs/operations/deploys.md, "When the host was off").
 [Unit]
 Description=Daily timer for systems-playground-infra-backup.service
 

@@ -1,17 +1,17 @@
 #!/bin/bash
 # Fresh-host bootstrap for systems-playground. Written for "a fresh Ubuntu-like host" —
 # not WSL-specific, and (as of the Docker Desktop -> native Docker Engine migration, see
-# docs/DEPLOYMENT.md and ADR 003) there's no WSL-specific branch left at all: WSL2 runs
+# docs/setup/host-setup.md and ADR 003) there's no WSL-specific branch left at all: WSL2 runs
 # a real Linux kernel, so every step here, including Docker, installs and runs the same way
 # on WSL2 as on a native host. Windows-side setup (enabling WSL2, Task Scheduler) is a
-# manual checklist in docs/DEPLOYMENT.md, not this script's job.
+# manual checklist in docs/setup/host-setup.md, not this script's job.
 #
 # Safe to re-run: every step checks current state before acting. Steps that need a human
 # (cloudflared tunnel login, tunnel create, GitHub runner token) print instructions and
 # exit 0 — run this script again after completing them to pick up where it left off.
 #
 # Supports two entry points: `make bootstrap` from an existing clone, or downloading and
-# running this one file standalone (see docs/DEPLOYMENT.md section 0 for the one-liner)
+# running this one file standalone (see docs/setup/host-setup.md for the one-liner)
 # — the script clones the repo itself if it isn't already present, so no pre-clone is
 # required either way.
 #
@@ -80,7 +80,7 @@ fi
 
 # --- 2. Docker (conditional: only install if it isn't already working) ------------------
 # No WSL-specific branch here — WSL2 runs a real Linux kernel, so Docker Engine installs and
-# runs the same way it does on a native host. See docs/DEPLOYMENT.md's Docker section and
+# runs the same way it does on a native host. See docs/setup/host-setup.md and
 # ADR 003 for why this used to special-case WSL (pointing at Docker Desktop instead) and what
 # changed. One gotcha if this host previously had Docker Desktop's WSL integration enabled:
 # disabling that integration leaves dangling CLI-plugin symlinks (docker compose, buildx, etc.)
@@ -167,7 +167,7 @@ ingress:
   # instead, e.g.:
   #   - hostname: portal.yourdomain.com
   #     service: http://localhost:8081
-  # See docs/DEPLOYMENT.md section 1 for the full pattern, and each service's own
+  # See docs/architecture/networking.md for the full pattern, and each service's own
   # docker-compose.yml for its current host port.
   # BEGIN cloudflared-sync managed block - do not edit by hand, see self-host/infra/scripts/cloudflared-sync.sh
   # END cloudflared-sync managed block
@@ -215,10 +215,10 @@ fi
 # boot dependency instead of something external (Windows Task Scheduler, on a WSL2 host) has to
 # remember to trigger directly. Requires systemd as PID 1 (WSL2: `[boot] systemd=true` in
 # /etc/wsl.conf, default on modern WSL2/Ubuntu; native Ubuntu: always true) - if that's not the
-# case, this whole step is skipped; follow the manual pattern in docs/DEPLOYMENT.md section 2
+# case, this whole step is skipped; follow the manual pattern in docs/setup/boot.md
 # instead.
 if [ "$(ps -p 1 -o comm= 2>/dev/null)" != "systemd" ]; then
-  warn "PID 1 isn't systemd on this host — skipping systemd service setup. See docs/DEPLOYMENT.md section 2 for the manual alternative."
+  warn "PID 1 isn't systemd on this host — skipping systemd service setup. See docs/setup/boot.md for the manual alternative."
 else
   SYSTEMD_SRC_DIR="$REPO_DIR/self-host/infra/scripts/systemd"
   USER_UNIT_DIR="$HOME/.config/systemd/user"
@@ -242,7 +242,7 @@ else
   # 10b. Infra layer (Infisical, registry, everything else under $INFRA_BASE_DIR) as a native
   # boot-time oneshot. On a WSL2 host this replaces Windows Task Scheduler as the direct trigger
   # for wsl-startup.sh/wsl-shutdown.sh entirely — Task Scheduler's only remaining job becomes
-  # making sure the WSL2 VM itself boots at all (see docs/DEPLOYMENT.md section 2), since systemd
+  # making sure the WSL2 VM itself boots at all (see docs/setup/boot.md), since systemd
   # inside Ubuntu now owns everything past that point. Skipped until those scripts are actually
   # deployed (deploy-infra-scripts.yml, section 3) — re-run this script afterwards to pick it up.
   INFRA_UNIT="/etc/systemd/system/systems-playground-infra.service"
@@ -353,7 +353,7 @@ else
     fi
 
     if [ "${CLOUDFLARED_SYNC_ENABLED:-false}" != "true" ]; then
-      ok "CLOUDFLARED_SYNC_ENABLED isn't true — leaving cloudflared-sync.service uninstalled (opt-in, see docs/DEPLOYMENT.md section 1)."
+      ok "CLOUDFLARED_SYNC_ENABLED isn't true — leaving cloudflared-sync.service uninstalled (opt-in, see docs/architecture/networking.md)."
     elif [ ! -f "$INFRA_BASE_DIR/cloudflared-sync.sh" ]; then
       log "cloudflared-sync.sh isn't deployed to $INFRA_BASE_DIR yet (deploy-infra-scripts.yml, section 3) — skipping cloudflared-sync.service for now."
     elif systemctl --user is-enabled --quiet cloudflared-sync.service 2>/dev/null; then
@@ -375,7 +375,7 @@ cat <<EOF
 Remaining one-time manual setup (not scriptable — see each doc for why):
   - Infisical admin/org/machine-identity setup: self-host/infra/infisical/README.md ("Bootstrap" section)
   - Windows/WSL2 hosts only: a Task Scheduler entry that just wakes the WSL2 VM at boot (systemd
-    inside Ubuntu now handles everything past that point) — docs/DEPLOYMENT.md section 2.
+    inside Ubuntu now handles everything past that point) — docs/setup/boot.md.
 EOF
 }
 

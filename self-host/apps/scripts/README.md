@@ -29,7 +29,7 @@ The first version of this repo's backup work had a single `wsl-backup.sh` (in th
 
 ## Scheduling the backup
 
-`wsl-backup.sh` runs daily via `systems-playground-apps-backup.timer` (`self-host/apps/scripts/systemd/`), installed and enabled by `scripts/bootstrap.sh` alongside this layer's other systemd units — see `docs/DEPLOYMENT.md` section 2. `Persistent=true` on the timer means a missed run (host was off at the scheduled time) fires once the host is back, rather than silently skipping that day. Trigger one manually any time with `sudo systemctl start systems-playground-apps-backup.service`; check `systemctl list-timers systems-playground-apps-backup.timer` for when it last/next runs.
+`wsl-backup.sh` runs daily via `systems-playground-apps-backup.timer` (`self-host/apps/scripts/systemd/`), installed and enabled by `scripts/bootstrap.sh` alongside this layer's other systemd units — see [boot](../../../docs/setup/boot.md). `Persistent=true` on the timer means a missed run (host was off at the scheduled time) fires once the host is back, rather than silently skipping that day. Trigger one manually any time with `sudo systemctl start systems-playground-apps-backup.service`; check `systemctl list-timers systems-playground-apps-backup.timer` for when it last/next runs.
 
 Each run writes into a fresh timestamped folder under `$APP_BACKUP_DIR` (default `$APP_BASE_DIR/backups`) and prunes anything older than `$APP_BACKUP_RETENTION_DAYS` days (default 14).
 
@@ -88,4 +88,4 @@ Nothing here depends on restore ordering the way Infisical's `.env` does on the 
 
 ## Boot ordering
 
-This layer depends on infra being up first (Infisical for secrets already baked into containers on ordinary reboots, SeaweedFS for the portfolio backend's resume files, etc.). That ordering is now enforced by `systemd` directly — `self-host/apps/scripts/systemd/systems-playground-apps.service` declares `After=systems-playground-infra.service` (deliberately not `Requires=`, so a failed infra oneshot doesn't hard-block this layer from still attempting to start — `wsl-startup.sh` here does not itself wait on or verify infra's health either). See `docs/DEPLOYMENT.md` section 2 for the full picture.
+This layer depends on infra being up first (Infisical for secrets already baked into containers on ordinary reboots, SeaweedFS for the portfolio backend's resume files, etc.). That ordering is now enforced by `systemd` directly — `self-host/apps/scripts/systemd/systems-playground-apps.service` declares `After=systems-playground-infra.service` (deliberately not `Requires=`, so a failed infra oneshot doesn't hard-block this layer from still attempting to start — `wsl-startup.sh` here does not itself wait on or verify infra's health either). See [boot](../../../docs/setup/boot.md) for the full picture.

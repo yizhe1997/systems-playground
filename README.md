@@ -1,38 +1,50 @@
 # Systems Playground
 
-A self-hosted showcase monorepo by Chin Yi Zhe: a platform shell that hosts one or more independent showcase projects, plus the self-hosted infrastructure that runs them (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for what host this actually runs on).
+Chin Yi Zhe's self-hosted platform: one home server running a personal site, a trading journal and the tools behind them (secrets, storage, monitoring, design, automation and AI agents). It is all defined in this repo and deployed by GitHub Actions on every push to `main`.
 
-## Repository Layout
+<a href="docs/diagrams/system-overview.html">
+  <img src="docs/diagrams/system-overview.svg" alt="System overview of the Systems Playground host." width="900" />
+</a>
+
+## What's inside
+
+| | |
+|---|---|
+| **Apps** | [Portfolio](self-host/apps/portfolio/) (public site and CMS, Go + Next.js) · [Tradecraft](self-host/apps/tradecraft/) (trading journal with an MCP endpoint, Go + Next.js + Postgres) |
+| **Infra** | [Infisical](self-host/infra/infisical/) secrets · [registry](self-host/infra/registry/) · [SeaweedFS](self-host/infra/seaweedfs/) S3 · [observability](self-host/infra/observability/) (Grafana, Loki, Prometheus, Tempo) · [Uptime Kuma](self-host/infra/uptime-kuma/) · [Penpot](self-host/infra/penpot/) · [n8n](self-host/infra/n8n/) · [Hindsight](self-host/infra/hindsight/) agent memory · [dsh](self-host/infra/dsh/) isolated agent harness + LiteLLM MCP hub |
+| **Host** | WSL2 Ubuntu with native Docker Engine, booted by systemd. No open ports: public services go through a Cloudflare tunnel, owner-only ones through Tailscale. |
+| **Delivery** | One workflow per stack on a self-hosted runner. Secrets come from Infisical at deploy time. Renovate opens PRs for version updates. Nightly backups per layer. |
+
+## Docs
+
+Start with the **[system overview](docs/architecture/overview.md)**. Each service's own setup is in the README in its folder (linked above).
+
+| Area | Doc | Covers |
+|---|---|---|
+| Architecture | [Overview](docs/architecture/overview.md) | The two layers, every service and its address, the deploy flow, backups |
+| | [Networking](docs/architecture/networking.md) | The Cloudflare tunnel, Tailscale sidecars, the public switches, the host port map |
+| Setup | [Host setup](docs/setup/host-setup.md) | Building the host from a fresh Ubuntu machine: bootstrap, tunnel, runner, repository variables |
+| | [Boot](docs/setup/boot.md) | The systemd units that start everything, and what to check after a reboot |
+| Operations | [Deploys](docs/operations/deploys.md) | Every workflow and its trigger, and the rules for adding one |
+| | [Image updates](docs/operations/image-updates.md) | Renovate, the Dependency Dashboard, how to review an update PR |
+| | [Backups](docs/operations/backups.md) | Nightly backups, Backup Now, restoring a database |
+| | [Troubleshooting](docs/operations/troubleshooting.md) | Known failures and their fixes |
+| Development | [Monorepo structure](docs/development/monorepo.md) | Layout, rules, adding an app or an infra service |
+| | [Local development](docs/development/local-dev.md) | Running stacks locally, tests, hooks |
+| | [Contributing](CONTRIBUTING.md) | PR, commit and docs conventions |
+
+**Decisions.** Platform-wide ADRs are in [`docs/adrs/`](docs/adrs/), and app ADRs live with each app. ADRs record what was decided at the time. When a decision changes, write a new ADR that supersedes the old one, and leave the old one as it was.
+
+**Diagrams.** [`docs/diagrams/`](docs/diagrams/) holds standalone HTML diagrams made with [archify](https://github.com/tt-a1i/archify): open one in a browser for pan, zoom and themes. Most have an SVG or PNG for inline use. Newer ones keep their source as `<name>.archify.json`. To re-render one, run `archify finalize <type> <name>.archify.json <name>.html`, then `export-svg.mjs`.
+
+## Layout
 
 ```text
-systems-playground/
-├── self-host/
-│   ├── infra/            # Platform-level infra (see self-host/infra/README.md for the current list)
-│   │   └── _template/    # `make new-infra` scaffolds from here
-│   └── apps/             # Showcase projects, one folder per project (see self-host/apps/README.md)
-│       ├── portfolio/    # Flagship project — see self-host/apps/portfolio/README.md
-│       └── _template/    # `make new-app` scaffolds from here
-└── docs/                 # Developer/monorepo/deployment guides, ADRs
+self-host/infra/   shared services, one folder per stack
+self-host/apps/    independent apps
+scripts/           host bootstrap + tests for every script
+.github/workflows/ build, deploy, test, Renovate
+docs/              platform docs and ADRs
 ```
 
-`self-host/infra` and `self-host/apps` are deliberately separate: infra is platform-wide (runs 24/7, shared across everything on the host), apps are independently scoped showcase projects that can be added, changed, or extracted without touching infra. Use `make new-app` / `make new-infra` to scaffold either — see `make help`.
-
-## Documentation
-
-- [`docs/DEVELOPER_GUIDE.md`](docs/DEVELOPER_GUIDE.md) — local development workflow.
-- [`docs/MONOREPO_GUIDE.md`](docs/MONOREPO_GUIDE.md) — architecture boundaries and project structure for this monorepo.
-- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) — self-hosted deployment guide (any Ubuntu 22.04+ host, Cloudflare Tunnel, CI/CD, Renovate).
-- [`docs/adrs/`](docs/adrs/) — platform/monorepo-wide architecture decision records. Project-specific ADRs live with their project (e.g. [`self-host/apps/portfolio/adrs/`](self-host/apps/portfolio/adrs/)).
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — PR/commit process, coding standards, security expectations.
-- [`self-host/apps/portfolio/README.md`](self-host/apps/portfolio/README.md) — the portfolio project itself: what it demonstrates, quick start, and the live site's content draft.
-- [`self-host/infra/README.md`](self-host/infra/README.md) — current infra services and how to add another.
-- [`self-host/apps/README.md`](self-host/apps/README.md) — current showcase projects and how to add another.
-
-## Tech Stack
-
-* **Platform backend control plane:** Go 1.25 / Fiber
-* **Platform frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4
-* **Showcase infrastructure:** Docker, Redis, SQLite
-* **Deployment:** Self-hosted on any Ubuntu 22.04+ host (bare metal, VM, cloud, or WSL2 — see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) via Docker Compose, GitHub Actions self-hosted runner, and Renovate
-
-Individual showcase projects may use their own stack — see each project's `README.md` under `self-host/apps/`.
+`make help` lists the scaffolding and test targets.

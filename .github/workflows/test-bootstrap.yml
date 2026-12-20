@@ -11,7 +11,7 @@ name: Test Bootstrap Script
 # deploy-app-scripts.yml each gate on their own matching test workflow via workflow_run, and
 # workflow_run can only key off a whole workflow's conclusion, not one job inside a shared one.
 # bootstrap.sh itself isn't deployed by any CI workflow (it's run manually on a fresh host per
-# docs/DEPLOYMENT.md), so nothing needs to gate on this one — it's a standalone sanity check.
+# docs/operations/deploys.md), so nothing needs to gate on this one — it's a standalone sanity check.
 #
 # Just checks out the repo (with its bats-core submodule) and runs scripts/tests/test-bootstrap.bats
 # — no test logic lives in this file. Runs identically locally via `make test-bootstrap` (needs

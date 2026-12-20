@@ -1,11 +1,12 @@
 # Tradecraft v2
 
-A trading journal, rebuilt from a clean start. This folder holds feature `000-log-trades` (accounts and closed
-trades, usable alone as a trade log). Feature `001-journal-and-reflect` comes after it.
+A trading journal, rebuilt from a clean start: accounts and trades, a daily journal and review, sign-in with an audit
+log, backtest accounts with read-only agent access over MCP, trade screenshots, and Home and Analytics (features `000` to
+`005` in [`specs/`](specs/)).
 
-**Local use only.** Sign-in and an audit log exist (feature `002-sign-in-and-audit-log`), but nothing may be exposed beyond
-this computer until CI has been proven to run on GitHub (constitution principle IV). Everything is published on
-`127.0.0.1` only.
+**Where it runs.** Locally, everything is published on `127.0.0.1` only. On the host it is public at
+`https://tradecraft.<HOST>` behind its own Google sign-in ([Deploy](#deploy-the-host)). Exposure is gated by
+[`docs/security-review.md`](docs/security-review.md) (constitution principle IV).
 
 ## What you need
 
@@ -54,7 +55,7 @@ start** if `DEV_SESSION_SECRET` is set while `TRADECRAFT_ENV` is `production` (t
 ## Agent access
 
 An agent (Claude Code, Claude Desktop, any client that speaks the Model Context Protocol) can read your journal, and only
-read it. It is off until you turn it on, and nothing here is exposed beyond this computer.
+read it. It is off until you turn it on.
 
 1. Settings, Integrations (sidebar: Settings, then Integrations), Agent access: turn the switch on, then New token. Name it ("Claude Desktop, backtests") and copy the value
    when it is shown: it is shown **once** and cannot be shown again (lose it and you revoke it and make another). Each of
@@ -102,13 +103,13 @@ Faster loop on the running stack: `cd frontend && npx playwright test` (set `E2E
 
 ## Deploy (the host)
 
-Same pipeline as the portfolio (`docs/DEPLOYMENT.md`): push to `main` -> `Test Tradecraft` (GitHub-hosted, runs `scripts/test.sh`) -> `Build and Push Tradecraft` (self-hosted, images `tradecraft-backend` and `tradecraft-frontend` to the registry) -> `Deploy App - Tradecraft` (copies the compose files to `$APP_BASE_DIR/tradecraft` as `compose.yml` and `compose.override.yml` and runs them under `infisical run`).
+Same pipeline as the portfolio ([deploys](../../../docs/operations/deploys.md)): push to `main` -> `Test Tradecraft` (GitHub-hosted, runs `scripts/test.sh`) -> `Build and Push Tradecraft` (self-hosted, images `tradecraft-backend` and `tradecraft-frontend` to the registry) -> `Deploy App - Tradecraft` (copies the compose files to `$APP_BASE_DIR/tradecraft` as `compose.yml` and `compose.override.yml` and runs them under `infisical run`).
 
 - **Public address:** `https://tradecraft.<HOST>` (`TRADECRAFT_SUBDOMAIN` repository variable to change the first label). cloudflared-sync reads the label in `docker-compose.prod.yml`. Agents connect to `https://tradecraft.<HOST>/mcp`.
 - **Infisical (prod):** `TRADECRAFT_POSTGRES_PASSWORD`, `TRADECRAFT_NEXTAUTH_SECRET`, `TRADECRAFT_SERVICE_TOKEN_SECRET` (each `openssl rand -base64 48`, all three different), `TRADECRAFT_OWNER_EMAIL`; the Google client is the portfolio's `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, or `TRADECRAFT_GOOGLE_CLIENT_ID` and `TRADECRAFT_GOOGLE_CLIENT_SECRET` for one of its own.
 - **Google Cloud console, OAuth client, Authorised redirect URIs:** `https://tradecraft.<HOST>/api/auth/callback/google` and `https://tradecraft.<HOST>/api/auth/callback/google-confirm`.
 - **Before the first deploy:** the exposure gate in `docs/security-review.md`.
-- **Trade images (SeaweedFS):** the pictures are stored in the SeaweedFS from `self-host/infra/seaweedfs`, in the bucket `tradecraft-images` (made on first use), reached at `https://s3.$HOST`. The deploy maps the shared `SEAWEEDFS_S3_ACCESS_KEY` and `SEAWEEDFS_S3_SECRET_KEY` already in Infisical (or `TRADECRAFT_S3_ACCESS_KEY` and `TRADECRAFT_S3_SECRET_KEY` if you want Tradecraft's own); the repository variable `S3_SUBDOMAIN` is used if the subdomain is not `s3`. Locally, `docker compose up` runs a throwaway SeaweedFS for you. **Not covered by any backup yet**: the pictures are in SeaweedFS's volume, not in the database.
+- **Trade images (SeaweedFS):** the pictures are stored in the SeaweedFS from `self-host/infra/seaweedfs`, in the bucket `tradecraft-images` (made on first use), reached at `https://s3.$HOST`. The deploy maps the shared `SEAWEEDFS_S3_ACCESS_KEY` and `SEAWEEDFS_S3_SECRET_KEY` already in Infisical (or `TRADECRAFT_S3_ACCESS_KEY` and `TRADECRAFT_S3_SECRET_KEY` if you want Tradecraft's own); the repository variable `S3_SUBDOMAIN` is used if the subdomain is not `s3`. Locally, `docker compose up` runs a throwaway SeaweedFS for you. They are backed up with SeaweedFS's volume in the nightly infra backup, not with the Tradecraft database.
 
 ## Back up and restore the data
 

@@ -1,6 +1,6 @@
 # Infisical
 
-Platform-wide infrastructure service — shared across everything on the host, not scoped to a single showcase project. See [the monorepo guide](../../../docs/MONOREPO_GUIDE.md) for the infra vs apps distinction.
+Shared infra, used across the host. See the [system overview](../../../docs/architecture/overview.md).
 
 ## What this runs
 
@@ -68,7 +68,7 @@ A few things the table doesn't show:
 |---|---|
 | `INFISICAL_POSTGRES_USER`, `INFISICAL_POSTGRES_DB`, `INFISICAL_POSTGRES_PASSWORD`, `INFISICAL_ENCRYPTION_KEY`, `INFISICAL_AUTH_SECRET`, `INFISICAL_SITE_URL` | Root-of-trust — Infisical can't hold the keys that create Infisical. |
 | `TS_AUTHKEY` (secret) | The `ts-infisical` sidecar's Tailscale auth key, same value as `TS_AUTHKEY` in Infisical `prod`. Same chicken-and-egg reason; needed only for the sidecar's first join. |
-| `LOGDIR`, `TUNNEL_NAME`, `DISCORD_WEBHOOK_INFRA_ALERTS`, `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `CLOUDFLARED_SYNC_ENABLED` ([`deploy-infra-scripts.yml`](../../../.github/workflows/deploy-infra-scripts.yml)) | Consumed by `wsl-startup.sh`/`wsl-shutdown.sh`/`wsl-backup.sh`/`cloudflared-sync.sh` at host boot via systemd (see [the scripts README](../scripts/README.md) and `docs/DEPLOYMENT.md` section 2) — no CI parent process for `infisical run` to inject into, and Infisical itself isn't running yet at that point anyway. Same chicken-and-egg problem as the row above. See the scripts README for which of these are actually required vs. optional. |
+| `LOGDIR`, `TUNNEL_NAME`, `DISCORD_WEBHOOK_INFRA_ALERTS`, `BACKUP_DIR`, `BACKUP_RETENTION_DAYS`, `CLOUDFLARED_SYNC_ENABLED` ([`deploy-infra-scripts.yml`](../../../.github/workflows/deploy-infra-scripts.yml)) | Consumed by `wsl-startup.sh`/`wsl-shutdown.sh`/`wsl-backup.sh`/`cloudflared-sync.sh` at host boot via systemd (see [the scripts README](../scripts/README.md) and [boot](../../../docs/setup/boot.md)) — no CI parent process for `infisical run` to inject into, and Infisical itself isn't running yet at that point anyway. Same chicken-and-egg problem as the row above. See the scripts README for which of these are actually required vs. optional. |
 
 Two fallback exceptions to the "no silent defaults" rule used everywhere else in this repo — don't remove either: `INFISICAL_POSTGRES_USER`/`INFISICAL_POSTGRES_DB` keep `|| 'infisical'` in [`deploy-infra-infisical.yml`](../../../.github/workflows/deploy-infra-infisical.yml) (YZ's explicit choice), and `INFISICAL_SITE_URL` keeps its `localhost` fallback everywhere it's read — matches this service's own [docker-compose.yml](./docker-compose.yml), so it's always correct, not a risky placeholder.
 

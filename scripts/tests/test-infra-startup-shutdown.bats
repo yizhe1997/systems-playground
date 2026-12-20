@@ -12,7 +12,7 @@
 #
 # No cloudflared stub here anymore - wsl-startup.sh/wsl-shutdown.sh no longer touch cloudflared at
 # all (it runs as its own systemd user unit now, see self-host/infra/scripts/systemd/ and
-# docs/DEPLOYMENT.md section 2), so there's nothing left in these two scripts for a cloudflared
+# docs/setup/boot.md), so there's nothing left in these two scripts for a cloudflared
 # stub to exercise. That mechanism has no equivalent container-based coverage in this suite - it
 # depends on a real systemd instance, which these bats fixtures don't run.
 

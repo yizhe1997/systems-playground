@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Describe the architectural problem this project demonstrates.
+What this app does, and the main design problem it solves.
 
 ## Components
 
@@ -13,8 +13,8 @@ Describe the architectural problem this project demonstrates.
 
 ## Boundaries
 
-- What this project can depend on from platform code.
-- What this project must not depend on.
+- Which shared infra it uses (Infisical, SeaweedFS, the registry, observability).
+- It must not depend on another app's code or data.
 
 ## Contracts
 
@@ -23,7 +23,6 @@ List API/event contracts and versioning expectations.
 ## Operational Notes
 
 - Runtime requirements:
-- Scale-to-zero considerations:
 - Observability/logging expectations:
 
 ## Extraction Plan

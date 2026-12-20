@@ -1,17 +1,12 @@
-# Apps Workspace
+# Apps
 
-Independently scoped showcase projects, one folder per project. Separate from `self-host/infra/`, which holds platform-wide infrastructure (monitoring, auto-updates, shared file storage) rather than any single project.
+Independent applications. Each one uses the shared infra (Infisical, the registry, SeaweedFS, the tunnel or Tailscale) and nothing from another app. They start at boot, after the infra, via [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh). Tradecraft is the exception: its containers come back through `restart: unless-stopped` instead ([boot](../../docs/setup/boot.md#not-started-at-boot)).
 
-## Current Projects
+| Folder | What it is |
+|---|---|
+| [`portfolio/`](portfolio/README.md) | Public personal site: CMS, blog and resume requests (Go + Next.js, Redis, SQLite) |
+| [`tradecraft/`](tradecraft/README.md) | Trading journal with an MCP endpoint for agents (Go + Next.js, Postgres) |
+| [`scripts/`](scripts/README.md) | Boot, shutdown, backup and restore for this layer, deployed to `~/apps/`. Its backups are separate from the infra layer's. |
+| `_template/` | Scaffold for `make new-app` |
 
-- **`portfolio/`** — flagship project: platform shell (Go control-plane backend + Next.js UI) and the first showcase project. See [`portfolio/README.md`](portfolio/README.md).
-- **`scripts/`** — `wsl-startup.sh` / `wsl-shutdown.sh` / `wsl-backup.sh`, deployed to `~/apps/` on the host by `deploy-app-scripts.yml`. Auto-discovers and starts/stops any `self-host/apps/*/docker-compose.yml`. This layer has its own independent backup script, scoped to only its own volumes — it does **not** rely on the infra layer's `wsl-backup.sh` (that changed on 2026-07-14; the two used to share one host-wide script, but that caused their default backup directories to collide). See [`scripts/README.md`](scripts/README.md) for details.
-- **`_template/`** — starter template for a new project.
-
-## Adding a Project
-
-```bash
-make new-app slug=<project-slug> name="<Project Name>"
-```
-
-This copies `_template/` into `self-host/apps/<project-slug>/` with placeholders filled in. For the full procedure, rules, and boundaries, see [`docs/MONOREPO_GUIDE.md`](../../docs/MONOREPO_GUIDE.md#contribution-model-for-projects) — this file is just an index, not the source of truth.
+To add an app, see [monorepo structure](../../docs/development/monorepo.md#adding-an-app).

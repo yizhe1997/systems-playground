@@ -24,7 +24,7 @@
 # Runs as a systemd user unit (self-host/infra/scripts/systemd/cloudflared-sync.service,
 # installed by scripts/bootstrap.sh, opt-in behind CLOUDFLARED_SYNC_ENABLED so existing hosts
 # don't change behavior until it's deliberately turned on) rather than as a Docker container:
-# cloudflared runs natively on this host, not containerized (see docs/DEPLOYMENT.md's "The host"
+# cloudflared runs natively on this host, not containerized (see docs/architecture/overview.md
 # section and ADR 003), and this script needs to signal that same native process to restart -
 # doing that from inside a container would need `pid: host` plus a way to reach a process outside
 # Docker's own namespace entirely, more fragile than just living where cloudflared already lives.

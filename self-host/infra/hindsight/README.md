@@ -1,6 +1,6 @@
 # hindsight
 
-Platform-wide infrastructure service — shared across everything on the host, not scoped to a single showcase project. See [the monorepo guide](../../../docs/MONOREPO_GUIDE.md) for the infra vs apps distinction.
+Shared infra: every agent on the host uses it. See the [system overview](../../../docs/architecture/overview.md).
 
 ## What this runs
 
@@ -12,7 +12,7 @@ Platform-wide infrastructure service — shared across everything on the host, n
 | `db` | `pgvector/pgvector:pg16` | Hindsight's store. Named volume `postgres_data`. |
 | `ts-memory-ui` | `tailscale/tailscale` (pinned) | Serves the Control Plane UI over HTTPS to your tailnet only, as the device `memory-ui` (ADR 005). Userspace networking, no capabilities. |
 
-The language models are not in this stack: they run on a separate GPU machine on the LAN (ports `8001` to `8003`), each behind its own key. They run as systemd services on that machine and start at boot, so they should be up before this service starts. The current build is [Hindsight server build 01](hindsight-server-build-01.md), which differs from [build 00](hindsight-server-build-00.md) only in where Qwen sits on the GPUs. Embeddings run locally inside the image.
+The language models are not in this stack: they run on a separate GPU machine on the LAN, as systemd services that start at boot, so they should be up before this service starts. The current build is [Hindsight server build 02](hindsight-server-build-02.md): one model, split over both GPUs, serves the main and the consolidation calls, and the optional decision model is off. Earlier builds: [00](hindsight-server-build-00.md), [01](hindsight-server-build-01.md). Embeddings run locally inside the image.
 
 ## Deploy
 
@@ -23,7 +23,7 @@ Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/i
 - `HINDSIGHT_LLM_API_KEY` — the key of the main LLM server.
 - `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the key of the consolidation LLM server.
 
-The model settings are required Infisical values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The values for this setup are in [Hindsight server build 00](hindsight-server-build-00.md#hindsight-settings).
+The model settings are required Infisical values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The values for the current setup are in [build 02](hindsight-server-build-02.md).
 
 Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOMAIN` is optional (default `memory`).
 

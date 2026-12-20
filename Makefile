@@ -89,8 +89,8 @@ endif
 	@echo "Next steps:"
 	@echo "  1. Fill in $(APPS_DIR)/$(slug)/README.md and ARCHITECTURE.md"
 	@echo "  2. Add backend/ and/or frontend/ folders (with their own .env.example) as the project needs them"
-	@echo "  3. Register it in self-host/apps/portfolio/frontend/src/app/projects/page.tsx"
-	@echo "  4. Update docs/MONOREPO_GUIDE.md if platform integration changes"
+	@echo "  3. Add build/deploy workflows (copy deploy-app-tradecraft.yml) and a row in docs/architecture/overview.md"
+	@echo "  4. See docs/development/monorepo.md for the rules"
 
 new-infra:
 ifndef slug
@@ -124,4 +124,4 @@ endif
 	@echo "  1. Fill in $(INFRA_DIR)/$(slug)/docker-compose.yml with the real service(s)"
 	@echo "  2. Fill in $(INFRA_DIR)/$(slug)/README.md and .env.example"
 	@echo "  3. This service is auto-discovered on host boot by self-host/infra/scripts/wsl-startup.sh — no extra registration needed there"
-	@echo "  4. Update docs/MONOREPO_GUIDE.md if the infra/apps boundary changes"
+	@echo "  4. Add a row to docs/architecture/overview.md (and the port map in docs/architecture/networking.md)"

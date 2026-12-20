@@ -1,0 +1,42 @@
+{"schema_version":1,"diagram_type":"architecture",
+"meta":{"title":"Systems Playground: who reaches what","locale":"en","output":"docs/diagrams/system-overview.html","quality_profile":"showcase"},
+"layout":{"mode":"auto"},
+"components":[
+{"id":"visitor","type":"frontend","label":"Visitor's browser","sublabel":"Anyone on the internet","icon":"globe"},
+{"id":"owner","type":"frontend","label":"Owner's devices","sublabel":"Tailscale client signed in","icon":"person"},
+{"id":"cfedge","type":"cloud","label":"Cloudflare","sublabel":"DNS + tunnel edge"},
+{"id":"cloudflared","type":"backend","label":"cloudflared","sublabel":"Routes from compose labels","icon":"gateway","detail":"cloudflared-sync.sh reads cloudflare.tunnel.hostname/port labels every 30 s and writes the ingress rules and DNS records."},
+{"id":"sidecars","type":"security","label":"Tailscale sidecars","sublabel":"One tailnet device per service","icon":"lock","detail":"tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)."},
+{"id":"public","type":"backend","label":"Public services","sublabel":"Portfolio, Tradecraft, Kuma, S3 API, memory API","icon":"server"},
+{"id":"private","type":"backend","label":"Owner-only services","sublabel":"dsh, LiteLLM, Grafana, Penpot, n8n, Infisical","icon":"server"},
+{"id":"infisical","type":"security","label":"Infisical","sublabel":"Secrets, read at deploy time","icon":"key"},
+{"id":"registry","type":"database","label":"Registry","sublabel":"Images built by CI","icon":"bucket"},
+{"id":"volumes","type":"database","label":"Docker volumes","sublabel":"Postgres, SQLite, S3 objects"},
+{"id":"backups","type":"database","label":"Nightly backups","sublabel":"Same disk, 14 days"},
+{"id":"runner","type":"backend","label":"Actions runner","sublabel":"Self-hosted, on the host","icon":"terminal"},
+{"id":"github","type":"external","label":"GitHub","sublabel":"Repo, workflows, PRs"},
+{"id":"renovate","type":"external","label":"Renovate","sublabel":"GitHub-hosted, every 6 h","icon":"sync"},
+{"id":"gpu","type":"external","label":"GPU machine","sublabel":"Hindsight's LLMs, on the LAN","icon":"ai"}
+],
+"boundaries":[{"kind":"region","label":"The host: WSL2 Ubuntu, native Docker","wraps":["cloudflared","sidecars","public","private","infisical","registry","volumes","backups","runner"]}],
+"connections":[
+{"id":"c1","from":"visitor","to":"cfedge","label":"HTTPS","variant":"emphasis"},
+{"id":"c2","from":"cfedge","to":"cloudflared","label":"Down the tunnel","variant":"emphasis","detail":"cloudflared holds an outbound connection; no router port is open."},
+{"id":"c3","from":"cloudflared","to":"public","label":"localhost:<port>","variant":"emphasis"},
+{"id":"c4","from":"owner","to":"sidecars","label":"Tailnet HTTPS","variant":"security"},
+{"id":"c5","from":"sidecars","to":"private","label":"Serve proxy","variant":"security"},
+{"id":"c6","from":"github","to":"runner","label":"push / workflow_run jobs","detail":"Never pull_request: a fork must not run code on the host (ADR 001)."},
+{"id":"c7","from":"runner","to":"infisical","label":"Fetch secrets"},
+{"id":"c8","from":"runner","to":"registry","label":"Push / pull images"},
+{"id":"c9","from":"runner","to":"public","label":"compose up"},
+{"id":"c10","from":"runner","to":"private","label":"compose up"},
+{"id":"c11","from":"renovate","to":"github","label":"Version PRs","variant":"dashed"},
+{"id":"c12","from":"public","to":"volumes","label":"Data"},
+{"id":"c13","from":"private","to":"volumes","label":"Data"},
+{"id":"c14","from":"volumes","to":"backups","label":"pg_dump + tar","variant":"dashed"},
+{"id":"c15","from":"public","to":"gpu","label":"Memory LLM calls","variant":"dashed"}
+],
+"cards":[
+{"dot":"cyan","title":"No open ports","items":["cloudflared and the sidecars both dial out.","A service is public only if its compose file has a tunnel label."]},
+{"dot":"amber","title":"Deploys","items":["Merging to main deploys the changed stack.","Renovate PRs deploy the same way once merged."]}
+]}

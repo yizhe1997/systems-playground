@@ -2,13 +2,13 @@
 
 ## Purpose
 
-One paragraph: what does this project demonstrate, and why does it belong in the showcase?
+One paragraph: what this app is for and who uses it.
 
 ## Quick Start
 
 ```bash
 cd self-host/apps/<project-slug>
-docker compose -f docker-compose.project.yml up --build -d
+docker compose up --build -d
 ```
 
 *   **Frontend:** http://localhost:<port>
@@ -20,11 +20,15 @@ docker compose -f docker-compose.project.yml up --build -d
 * **Frontend:**
 * **Data stores / infra:**
 
+## Deploy
+
+Where it is reachable (public through the tunnel, or tailnet only), which workflows build and deploy it, and which secrets it reads from Infisical.
+
 ## Related Decisions
 
-Architecture decisions specific to this project go in [`adrs/`](./adrs/) (copy `self-host/apps/portfolio/adrs/` for the numbering/format convention). See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the current design.
+Decisions specific to this app go in `adrs/` (numbered like `self-host/apps/portfolio/adrs/`). See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the current design.
 
 See also:
 
-- [`docs/MONOREPO_GUIDE.md`](../../../docs/MONOREPO_GUIDE.md) — repo-wide structure and boundaries
-- [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) — PR and review expectations
+- [`docs/development/monorepo.md`](../../../docs/development/monorepo.md): repo structure and boundaries
+- [`CONTRIBUTING.md`](../../../CONTRIBUTING.md): PR and review expectations

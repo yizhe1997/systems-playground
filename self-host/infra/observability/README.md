@@ -1,6 +1,6 @@
 # Observability
 
-Platform-wide infrastructure service — shared across everything on the host, not scoped to a single showcase project. See [the monorepo guide](../../../docs/MONOREPO_GUIDE.md) for the infra vs apps distinction.
+Shared infra, used across the host. See the [system overview](../../../docs/architecture/overview.md).
 
 ## What this runs
 
@@ -32,6 +32,8 @@ The three Hindsight dashboards (API Service, LLM Metrics, Operations) are the ex
 ## Phase 2
 
 Tempo is now live — the portfolio backend and frontend are instrumented with OpenTelemetry and export traces to it over OTLP gRPC (`localhost:4317`). No dashboard-building was done as part of wiring it up; use Grafana's **Explore** tab with the Tempo datasource (search by `service.name = portfolio-backend` or `portfolio-frontend`), and use a trace's "Logs for this span" link to jump to the matching Loki log line via the `trace_id` field the backend now logs.
+
+Promtail is deprecated upstream in favour of [Grafana Alloy](https://grafana.com/docs/alloy/). It still works, and replacing it is on the backlog.
 
 Mimir (long-term metrics storage beyond Prometheus's local retention) stays deferred — nothing at this app's traffic scale needs more than Prometheus's local `PROMETHEUS_RETENTION` window.
 

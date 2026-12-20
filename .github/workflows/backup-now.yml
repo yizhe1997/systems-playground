@@ -1,7 +1,7 @@
 name: Backup Now
 
 # Manual, on-demand run of the same wsl-backup.sh the nightly timers run. Restores are deliberately not
-# a workflow: they overwrite live data, so they stay a hand-run step (docs/DEPLOYMENT.md, section 4).
+# a workflow: they overwrite live data, so they stay a hand-run step (docs/operations/backups.md).
 on:
   workflow_dispatch:
     inputs:
