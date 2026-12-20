@@ -140,7 +140,7 @@ services:
   # tailnet devices only (ADR 005). Same shape as the sidecars in dsh's compose: userspace networking,
   # no capabilities, TS_AUTHKEY (Infisical, prod) needed only the first time, identity kept in the volume.
   ts-memory-ui:
-    image: tailscale/tailscale:v1.106.4
+    image: tailscale/tailscale:v1.106.6
     restart: unless-stopped
     environment:
       TS_AUTHKEY: ${TS_AUTHKEY:-}
