@@ -100,7 +100,8 @@ Deploy in boot order, using **Actions → <workflow> → Run workflow**:
 1. *Deploy Infra - Scripts* (needs *Test Infra Scripts* green first) and *Deploy App - Scripts*
 2. *Deploy Infra - Infisical*, then finish its manual setup ([README](../../self-host/infra/infisical/README.md))
 3. *Deploy Infra - Registry*
-4. Everything else, in any order. A `build-*` workflow must have pushed an image before its `deploy-*` can pull it.
+4. *Deploy Infra - LiteLLM*, before dsh: dsh joins its network
+5. Everything else, in any order. A `build-*` workflow must have pushed an image before its `deploy-*` can pull it.
 
 Then re-run `make bootstrap` once more so it enables the units whose prerequisites now exist.
 

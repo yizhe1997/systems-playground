@@ -33,7 +33,8 @@ There are two doors. A service uses one or the other, and that choice sits in it
 | Uptime Kuma | [`infra/uptime-kuma`](../../self-host/infra/uptime-kuma/) | Uptime checks and a status page | **Public:** `kuma.<HOST>` |
 | SeaweedFS | [`infra/seaweedfs`](../../self-host/infra/seaweedfs/) | Shared S3 object store (portfolio resumes, Tradecraft images) | **Public:** S3 API `s3.<HOST>` (keyed). Admin UI: tailnet `s3-admin` |
 | Hindsight | [`infra/hindsight`](../../self-host/infra/hindsight/) | Agent memory shared by every coding agent | **Public:** API and MCP `memory.<HOST>` (keyed). Control Plane UI: tailnet `memory-ui` |
-| dsh + LiteLLM | [`infra/dsh`](../../self-host/infra/dsh/) | An isolated AI agent harness, and the MCP hub that holds tool tokens | Tailnet: `dsh`, `litellm` |
+| dsh | [`infra/dsh`](../../self-host/infra/dsh/) | An isolated AI agent harness | Tailnet: `dsh` |
+| LiteLLM | [`infra/litellm`](../../self-host/infra/litellm/) | The MCP hub that holds tool tokens; each client gets a scoped key | Tailnet: `litellm` |
 | Infisical | [`infra/infisical`](../../self-host/infra/infisical/) | Secrets manager. Deploys read every secret from it | Tailnet: `infisical` |
 | Observability | [`infra/observability`](../../self-host/infra/observability/) | Logs (Loki, Promtail), metrics (Prometheus, cAdvisor, node-exporter), traces (Tempo), Grafana | Tailnet: `grafana` |
 | Penpot | [`infra/penpot`](../../self-host/infra/penpot/) | Design tool (open-source Figma alternative) | Tailnet: `penpot` |

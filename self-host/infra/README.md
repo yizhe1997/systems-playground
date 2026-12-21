@@ -12,7 +12,8 @@ Shared services. Each folder is one Compose stack with its own deploy workflow. 
 | [`penpot/`](penpot/README.md) | Design tool |
 | [`n8n/`](n8n/README.md) | Workflow automation |
 | [`hindsight/`](hindsight/README.md) | Agent memory (API + MCP) shared by every coding agent |
-| [`dsh/`](dsh/README.md) | Isolated agent harness and the LiteLLM MCP hub. Not started by the boot script ([ADR 004](../../docs/adrs/004-dsh-isolation-and-access.md)). |
+| [`litellm/`](litellm/README.md) | MCP hub: holds the tool tokens, gives each client a scoped key |
+| [`dsh/`](dsh/README.md) | Isolated agent harness. Not started by the boot script ([ADR 004](../../docs/adrs/004-dsh-isolation-and-access.md)). |
 | [`scripts/`](scripts/README.md) | Boot, shutdown, backup, restore and tunnel-sync scripts, deployed to `~/infra/` |
 | `_template/` | Scaffold for `make new-infra` |
 

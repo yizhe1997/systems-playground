@@ -13,7 +13,7 @@
 - **Secrets** (Infisical `prod`): `N8N_POSTGRES_PASSWORD`, `N8N_BASIC_AUTH_PASSWORD`. Optional: `N8N_POSTGRES_USER`, `N8N_BASIC_AUTH_USER`.
 - **Data:** external volumes `n8n_postgres_data` and `n8n_n8n_data`. The nightly backup dumps the database (`n8n:db`) and tars the rest.
 - **Updating n8n:** Renovate bumps the `FROM` line in the Dockerfile. Merging rebuilds the image (*Build and Push n8n*) and deploys it.
-- **Agents** reach n8n's MCP server through the LiteLLM hub ([dsh README](../dsh/README.md#mcp-tools-litellm-hub)).
+- **Agents** reach n8n's MCP server through the [LiteLLM hub](../litellm/README.md).
 
 `postgres:14` reached end of life in November 2026. Upgrading it needs a dump and restore, so Renovate holds the major until it is approved on the Dependency Dashboard.
 

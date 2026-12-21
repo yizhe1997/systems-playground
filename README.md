@@ -11,7 +11,7 @@ Chin Yi Zhe's self-hosted platform: one home server running a personal site, a t
 | | |
 |---|---|
 | **Apps** | [Portfolio](self-host/apps/portfolio/) (public site and CMS, Go + Next.js) · [Tradecraft](self-host/apps/tradecraft/) (trading journal with an MCP endpoint, Go + Next.js + Postgres) |
-| **Infra** | [Infisical](self-host/infra/infisical/) secrets · [registry](self-host/infra/registry/) · [SeaweedFS](self-host/infra/seaweedfs/) S3 · [observability](self-host/infra/observability/) (Grafana, Loki, Prometheus, Tempo) · [Uptime Kuma](self-host/infra/uptime-kuma/) · [Penpot](self-host/infra/penpot/) · [n8n](self-host/infra/n8n/) · [Hindsight](self-host/infra/hindsight/) agent memory · [dsh](self-host/infra/dsh/) isolated agent harness + LiteLLM MCP hub |
+| **Infra** | [Infisical](self-host/infra/infisical/) secrets · [registry](self-host/infra/registry/) · [SeaweedFS](self-host/infra/seaweedfs/) S3 · [observability](self-host/infra/observability/) (Grafana, Loki, Prometheus, Tempo) · [Uptime Kuma](self-host/infra/uptime-kuma/) · [Penpot](self-host/infra/penpot/) · [n8n](self-host/infra/n8n/) · [Hindsight](self-host/infra/hindsight/) agent memory · [LiteLLM](self-host/infra/litellm/) MCP hub · [dsh](self-host/infra/dsh/) isolated agent harness |
 | **Host** | WSL2 Ubuntu with native Docker Engine, booted by systemd. No open ports: public services go through a Cloudflare tunnel, owner-only ones through Tailscale. |
 | **Delivery** | One workflow per stack on a self-hosted runner. Secrets come from Infisical at deploy time. Renovate opens PRs for version updates. Nightly backups per layer. |
 

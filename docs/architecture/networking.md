@@ -96,7 +96,7 @@ Every port a compose file publishes on the host. Check it before you pick a port
 | 3080 | dsh | loopback, `DSH_PORT` |
 | 3100 | observability: Loki | |
 | 3101 | tradecraft dev frontend | loopback, `docker-compose.override.yml` only |
-| 4010 | dsh: LiteLLM | loopback, `LITELLM_PORT` |
+| 4010 | LiteLLM | loopback, `LITELLM_PORT` |
 | 4317 / 4318 | observability: Tempo OTLP gRPC / HTTP | |
 | 5000 | registry | |
 | 5435 / 8081 | tradecraft dev: Postgres / backend | loopback, `docker-compose.override.yml` only |

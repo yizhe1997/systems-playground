@@ -79,7 +79,7 @@ done
 # of the tarballs below; if the dump fails, the live volume is still tarred as a fallback.
 # Overridable via env so the test suite can use fixture names (see test-infra-backup-restore.bats).
 # shellcheck disable=SC2206
-PG_DATABASES=(${PG_DATABASES_OVERRIDE:-infisical:db n8n:db penpot:penpot-postgres hindsight:db dsh:litellm-db})
+PG_DATABASES=(${PG_DATABASES_OVERRIDE:-infisical:db n8n:db penpot:penpot-postgres hindsight:db litellm:db})
 
 echo "[*] Dumping Postgres databases (services stay up)..."
 PG_DUMPED_VOLS=()

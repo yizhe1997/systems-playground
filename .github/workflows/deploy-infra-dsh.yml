@@ -26,9 +26,9 @@ jobs:
     runs-on: self-hosted
     env:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
-      # Optional: your tailnet's DNS name (e.g. tail1234.ts.net, Tailscale admin console > DNS). dsh and the LiteLLM UI
-      # are served only to your tailnet, at dsh.<TS_TAILNET> and litellm.<TS_TAILNET> (ADR 005). Unset, both stay on the
-      # host loopback. Not a secret, so a plain repository variable; TS_AUTHKEY comes from Infisical.
+      # Optional: your tailnet's DNS name (e.g. tail1234.ts.net, Tailscale admin console > DNS). dsh is served only to
+      # your tailnet, at dsh.<TS_TAILNET> (ADR 005). Unset, it stays on the host loopback. Not a secret, so a plain repository
+      # variable; TS_AUTHKEY comes from Infisical.
       TS_TAILNET: ${{ vars.TS_TAILNET }}
       INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
       INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -112,9 +112,11 @@ jobs:
             echo "❌ Set OPENROUTER_API_KEY and/or ANTHROPIC_API_KEY in Infisical (prod): dsh has no model to call without one."
             exit 1
           fi
-          : "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set in Infisical (prod): the MCP hub needs it}"
-          : "${LITELLM_SALT_KEY:?LITELLM_SALT_KEY must be set in Infisical (prod)}"
-          : "${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD must be set in Infisical (prod)}"
+          : "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set in Infisical (prod): mcp-link.sh needs it to make dsh a key}"
+          if ! docker network inspect litellm-clients >/dev/null 2>&1; then
+            echo "❌ The litellm-clients network does not exist. Deploy the LiteLLM stack first (Deploy Infra - LiteLLM)."
+            exit 1
+          fi
           : "${REGISTRY_USERNAME:?REGISTRY_USERNAME must be set in Infisical}"
           : "${REGISTRY_PASSWORD:?REGISTRY_PASSWORD must be set in Infisical}"
           export REGISTRY_HOST="${REGISTRY_HOST:-localhost:5000}"
@@ -153,9 +155,9 @@ jobs:
           # Link dsh to the MCP hub. Best effort: it changes nothing when dsh already holds a working key, and a failure
           # (for example dsh has never started, or its MCP file holds hand-written entries) only prints a warning.
           echo "🔗 Linking dsh to the MCP hub (best effort, never blocks the deploy)..."
-          sh mcp-link.sh --restart || echo "⚠️  dsh is not linked to the MCP hub; see the MCP tools section of self-host/infra/dsh/README.md"
+          sh mcp-link.sh --restart || echo "⚠️  dsh is not linked to the MCP hub; see self-host/infra/litellm/README.md"
           if [ -n "${TS_TAILNET:-}" ]; then
-            echo "🔒 Tailnet only: https://dsh.$TS_TAILNET and https://litellm.$TS_TAILNET (first deploy: the sidecars need TS_AUTHKEY in Infisical)."
+            echo "🔒 Tailnet only: https://dsh.$TS_TAILNET (first deploy: the sidecar needs TS_AUTHKEY in Infisical)."
           else
             echo "🔒 Loopback only (TS_TAILNET is not set)."
           fi
