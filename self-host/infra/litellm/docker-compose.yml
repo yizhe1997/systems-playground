@@ -81,7 +81,7 @@ services:
   # It is on the edge network only, so clients cannot reach it directly. Registered in the hub as
   # http://mcp-grafana:8000/mcp.
   mcp-grafana:
-    image: grafana/mcp-grafana:2.8.0
+    image: grafana/mcp-grafana:2.10.0
     restart: unless-stopped
     # --allowed-hosts: the server rejects any Host header that is not loopback unless told otherwise, so name the one the hub
     # uses. --usage-stats disabled: it reports anonymous usage to Grafana Labs by default.
