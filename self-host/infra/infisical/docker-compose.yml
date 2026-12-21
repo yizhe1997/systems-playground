@@ -8,7 +8,7 @@ services:
     # https://github.com/Infisical/infisical/releases, confirm the target version actually exists
     # as a Docker Hub tag first (the combined self-hosted image's tags can trail the GitHub release
     # version), then bump this and redeploy.
-    image: infisical/infisical:v0.167.28
+    image: infisical/infisical:v0.167.29
     restart: unless-stopped
     depends_on:
       db:
