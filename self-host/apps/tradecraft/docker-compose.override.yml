@@ -47,7 +47,7 @@ services:
   # Go tests against a real Postgres. Run with: docker compose --profile tests run --rm tests
   tests:
     profiles: ["tests"]
-    image: golang:1.26-alpine
+    image: golang:1.27-alpine
     working_dir: /src
     volumes:
       - ./backend:/src
