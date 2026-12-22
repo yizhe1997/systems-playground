@@ -35,7 +35,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Deploy registry
-        # Secrets come from OpenBao (secret/infra), not Infisical. See self-host/infra/openbao/README.md.
+        # Secrets come from OpenBao (secret/infra). See self-host/infra/openbao/README.md.
         run: |
           ROTATE_ARGS=()
           if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate REGISTRY_PASSWORD); fi

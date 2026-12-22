@@ -13,7 +13,7 @@ services:
       - "127.0.0.1:23646:23646"
     environment:
       # Without these the S3 gateway runs in allow-all mode, and it is published to the internet.
-      # The :? makes a bare `docker compose up -d` at host boot (wsl-startup.sh has no Infisical
+      # The :? makes a bare `docker compose up -d` at host boot (wsl-startup.sh has no OpenBao
       # secrets) fail closed; the running container is restored by `restart: unless-stopped`.
       - AWS_ACCESS_KEY_ID=${SEAWEEDFS_S3_ACCESS_KEY:?SEAWEEDFS_S3_ACCESS_KEY must be set}
       - AWS_SECRET_ACCESS_KEY=${SEAWEEDFS_S3_SECRET_KEY:?SEAWEEDFS_S3_SECRET_KEY must be set}

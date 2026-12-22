@@ -11,7 +11,7 @@
 # broken behavior doesn't hide the rest.
 #
 # Exercises every distinct code path in the infra backup script: a generic Compose-labelled
-# volume, the hardcoded n8n external-volume carve-out, a bind-mounted path, the
+# volume, the hardcoded n8n external-volume carve-out, the
 # Postgres dump (a real Postgres container: dumped with the service left running, its data volume
 # left out of the tarballs, restored with pg-restore.sh after the row is deleted), and retention pruning.
 
@@ -41,8 +41,7 @@ setup_file() {
   cd "$REPO_ROOT"
 
   export TEST_DIR="$BATS_FILE_TMPDIR/infra"
-  export RESTORE_DIR="$BATS_FILE_TMPDIR/restored-infisical"
-  mkdir -p "$TEST_DIR" "$RESTORE_DIR"
+  mkdir -p "$TEST_DIR"
 
   cp self-host/infra/scripts/wsl-backup.sh "$TEST_DIR/"
   chmod +x "$TEST_DIR/wsl-backup.sh"
@@ -83,10 +82,6 @@ services:
 volumes:
   data:
 EOF
-
-  # Infisical's bind-mounted .env, the one known bind path, per self-host/infra/scripts/README.md.
-  mkdir -p "$TEST_DIR/infisical"
-  echo "INFISICAL_ENCRYPTION_KEY=bats-test-content" > "$TEST_DIR/infisical/.env"
 
   cd "$TEST_DIR"
   docker compose -f widget/docker-compose.yml -p widget up -d
@@ -154,8 +149,6 @@ EOF
   restore_volume "$WIDGET_VOL" > "$TEST_DIR/.restored-widget.txt"
   restore_volume "bats-n8n_postgres_data" > "$TEST_DIR/.restored-n8n-postgres.txt"
   restore_volume "bats-n8n_n8n_data" > "$TEST_DIR/.restored-n8n-n8n.txt"
-
-  tar xzf "$RUN_DIR/bind_infisical_env.tar.gz" -C "$RESTORE_DIR"
 }
 
 teardown_file() {
@@ -199,10 +192,6 @@ teardown_file() {
   [ -f "$RUN_DIR/volume_bats-n8n_n8n_data.tar.gz" ]
 }
 
-@test "backup: produces the infisical .env bind-mount tarball" {
-  [ -f "$RUN_DIR/bind_infisical_env.tar.gz" ]
-}
-
 @test "PG_ONLY: dumps the database but writes no tarballs" {
   [ "$PGONLY_DIR" != "$RUN_DIR" ]
   [ -s "$PGONLY_DIR/pg_bats-pg_db.dump" ]
@@ -227,11 +216,4 @@ teardown_file() {
 
 @test "restore: n8n external n8n_data content matches the original" {
   [ "$(cat "$TEST_DIR/.restored-n8n-n8n.txt")" = "n8n-test-content" ]
-}
-
-@test "restore: infisical bind-mounted .env matches the original" {
-  # wsl-backup.sh tars with `-C "$(dirname "$SRC")" "$(basename "$SRC")"`, so the archive's
-  # top-level entry is ".env" itself -- matches the README's documented restore
-  # target ($INFRA_BASE_DIR/infisical/), which $RESTORE_DIR stands in for here.
-  diff "$RESTORE_DIR/.env" "$TEST_DIR/infisical/.env"
 }

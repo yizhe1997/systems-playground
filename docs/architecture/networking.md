@@ -63,7 +63,7 @@ Do this once per tailnet. It covers every sidecar.
    ```
 
    Tagged devices are never a source, so a sidecar cannot open connections to your devices.
-4. **Auth key.** Settings → Keys → *Generate auth key*: reusable, not ephemeral, pre-approved, tagged `tag:selfhost`. Store it in Infisical (`prod`) as `TS_AUTHKEY`. It only matters again if a sidecar's state volume is lost. For a key that never expires, use an OAuth client (scope *Auth Keys: write*, tag `tag:selfhost`) and set `TS_AUTHKEY` to `<client secret>?ephemeral=false&preauthorized=true`. Infisical's own sidecar can't read Infisical before Infisical is up, so it also needs `TS_AUTHKEY` as a GitHub secret ([Infisical README](../../self-host/infra/infisical/README.md)).
+4. **Auth key.** Settings → Keys → *Generate auth key*: reusable, not ephemeral, pre-approved, tagged `tag:selfhost`. Store it in OpenBao (`secret/infra`) as `TS_AUTHKEY`. It only matters again if a sidecar's state volume is lost. For a key that never expires, use an OAuth client (scope *Auth Keys: write*, tag `tag:selfhost`) and set `TS_AUTHKEY` to `<client secret>?ephemeral=false&preauthorized=true`. OpenBao's own sidecar can't read OpenBao before OpenBao is up, so it also needs `TS_AUTHKEY` as a GitHub secret ([OpenBao README](../../self-host/infra/openbao/README.md)).
 5. **Tailnet name.** Set the repository variable `TS_TAILNET` to the name from step 2 and redeploy the stacks. Each sidecar shows up as a device in the admin console.
 
 From a device that is not on the tailnet, these names don't resolve at all.
@@ -79,7 +79,7 @@ Grafana, Penpot, n8n and the SeaweedFS admin UI each have their own login. Each 
 | `N8N_PUBLIC` | `n8n.<HOST>` (the editor and its webhooks) | `N8N_SUBDOMAIN` |
 | `S3_ADMIN_PUBLIC` | `s3-admin.<HOST>` | `S3_ADMIN_SUBDOMAIN` |
 
-Set the variable, then re-run that stack's deploy workflow. The sidecar stays. Penpot and n8n each build their URLs from one name, so with the switch on, their tailnet name stops working. dsh, LiteLLM, the Hindsight UI and Infisical have no switch on purpose: without Tailscale they would have no gate at all (ADR 005, rule 6).
+Set the variable, then re-run that stack's deploy workflow. The sidecar stays. Penpot and n8n each build their URLs from one name, so with the switch on, their tailnet name stops working. dsh, LiteLLM, the Hindsight UI and OpenBao have no switch on purpose: without Tailscale they would have no gate at all (ADR 005, rule 6).
 
 ### The WSL MTU fix
 
@@ -105,7 +105,6 @@ Every port a compose file publishes on the host. Check it before you pick a port
 | 8025 | penpot Mailpit UI | |
 | 8082 | observability: cAdvisor | |
 | 8085 / 8086 | portfolio backend / frontend (dev) | |
-| 8090 | infisical | Tailscale `infisical` only |
 | 8200 | openbao | loopback; Tailscale `openbao` |
 | 8333 | seaweedfs S3 API | loopback, tunnel |
 | 8888 | hindsight API + MCP | loopback, tunnel |

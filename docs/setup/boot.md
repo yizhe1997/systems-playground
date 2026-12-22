@@ -11,7 +11,7 @@ systemd owns startup and shutdown, the same way on every kind of host. `bootstra
 | Unit | Type | Runs as | What it does |
 |---|---|---|---|
 | `docker.service` | Docker's own | root | Enabled at boot. Containers with `restart: unless-stopped` come back as soon as the daemon starts. |
-| `systems-playground-infra.service` | oneshot, `RemainAfterExit=yes` | root | `wsl-startup.sh` / `wsl-shutdown.sh` in `$INFRA_BASE_DIR`: starts every `*/docker-compose.yml` there. Infisical goes first, then the registry, then everything else. |
+| `systems-playground-infra.service` | oneshot, `RemainAfterExit=yes` | root | `wsl-startup.sh` / `wsl-shutdown.sh` in `$INFRA_BASE_DIR`: starts every `*/docker-compose.yml` there. The registry goes first, then everything else. |
 | `systems-playground-apps.service` | oneshot, `RemainAfterExit=yes` | root | The same for `$APP_BASE_DIR`. `After=` the infra unit, but not `Requires=` it, so an infra failure doesn't block the apps. |
 | `cloudflared.service` | simple, `Restart=always` | your user | The tunnel client. |
 | `cloudflared-sync.service` | simple, `Restart=always` | your user | The label-driven route sync. Installed only when `CLOUDFLARED_SYNC_ENABLED=true`. |
@@ -25,7 +25,7 @@ The `wsl-` prefix on the scripts is left over from when the repo targeted only W
 
 ## Not started at boot
 
-- **dsh and Tradecraft.** Their deploys write the compose file as `compose.yml`, so the `*/docker-compose.yml` glob skips them. A bare `docker compose up -d` without Infisical would recreate them with blank secrets. Their containers still come back through `restart: unless-stopped` ([dsh README](../../self-host/infra/dsh/README.md), [Tradecraft README](../../self-host/apps/tradecraft/README.md)).
+- **dsh and Tradecraft.** Their deploys write the compose file as `compose.yml`, so the `*/docker-compose.yml` glob skips them. A bare `docker compose up -d` without OpenBao would recreate them with blank secrets. Their containers still come back through `restart: unless-stopped` ([dsh README](../../self-host/infra/dsh/README.md), [Tradecraft README](../../self-host/apps/tradecraft/README.md)).
 - **Secrets at boot.** The boot scripts run `docker compose up -d` with no secrets. A stack that gets its secrets only from OpenBao (Hindsight, for example) has `:?` guards in its compose file. For that stack the boot run fails without changing anything, and the existing containers come back through `restart: unless-stopped`.
 
 ## Check

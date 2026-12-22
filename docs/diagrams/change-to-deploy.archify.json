@@ -11,12 +11,13 @@
 {"id":"renovate","lane":"hosted","type":"external","label":"Renovate","sublabel":"every 6 h"},
 {"id":"tests","lane":"hosted","type":"backend","label":"Test workflows","sublabel":"scripts, Tradecraft"},
 {"id":"pr","lane":"repo","type":"frontend","label":"Version PR","sublabel":"stateful = review"},
+{"id":"cron","lane":"repo","type":"frontend","label":"Weekly schedule","sublabel":"one slot per stack"},
 {"id":"merge","lane":"repo","type":"frontend","label":"Push to main","sublabel":"yours or a merged PR"},
 {"id":"build","lane":"runner","type":"backend","label":"build-*","sublabel":"own images only"},
 {"id":"deploy","lane":"runner","type":"backend","label":"deploy-*","sublabel":"one per stack"},
 {"id":"stop","lane":"runner","type":"security","label":"Job fails","sublabel":"nothing changes"},
 {"id":"registry","lane":"host","type":"database","label":"Registry","sublabel":":latest"},
-{"id":"secrets","lane":"host","type":"security","label":"Infisical","sublabel":"infisical run"},
+{"id":"secrets","lane":"host","type":"security","label":"OpenBao","sublabel":"bao-run.py"},
 {"id":"up","lane":"host","type":"backend","label":"compose pull + up -d","sublabel":"stack is live"}],
 "edges":[
 {"id":"e1","from":"renovate","to":"pr","label":"new version"},
@@ -27,7 +28,8 @@
 {"id":"e6","from":"registry","to":"deploy","label":"workflow_run","variant":"emphasis"},
 {"id":"e7","from":"merge","to":"deploy","label":"config changed"},
 {"id":"e8","from":"tests","to":"deploy","label":"pass on main","variant":"dashed","role":"branch"},
+{"id":"e12","from":"cron","to":"deploy","label":"rotate first","variant":"dashed","role":"branch"},
 {"id":"e9","from":"deploy","to":"secrets","label":"fetch secrets","variant":"emphasis"},
 {"id":"e10","from":"secrets","to":"up","variant":"emphasis"},
 {"id":"e11","from":"deploy","to":"stop","label":"missing var or secret","variant":"security","role":"error"}],
-"cards":[{"dot":"rose","title":"Trust boundary","items":["Only push, workflow_run and workflow_dispatch reach the self-hosted runner.","Pull requests run tests on GitHub-hosted runners only."]}]}
+"cards":[{"dot":"rose","title":"Trust boundary","items":["Only push, workflow_run and workflow_dispatch reach the self-hosted runner.","Pull requests run tests on GitHub-hosted runners only."]},{"dot":"amber","title":"Rotation","items":["The scheduled run gives listed secrets new values in OpenBao, then deploys with them.","The deploy checks the app works with the new values, or the job fails."]}]}

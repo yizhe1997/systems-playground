@@ -1,11 +1,10 @@
 # Infra
 
-Shared services. Each folder is one Compose stack with its own deploy workflow. Everything here is started at boot by [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh), Infisical first and the registry second. What each one is and who can reach it: [system overview](../../docs/architecture/overview.md).
+Shared services. Each folder is one Compose stack with its own deploy workflow. Everything here is started at boot by [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh), the registry first. What each one is and who can reach it: [system overview](../../docs/architecture/overview.md).
 
 | Folder | What it is |
 |---|---|
-| [`infisical/`](infisical/README.md) | The previous secrets manager. Deploys no longer read from it; kept running until OpenBao rotation is proven ([ADR 007](../../docs/adrs/007-openbao-instead-of-infisical.md)). |
-| [`openbao/`](openbao/README.md) | Secrets manager replacing Infisical (migration in progress) |
+| [`openbao/`](openbao/README.md) | Secrets manager. Deploys read every secret from it ([ADR 007](../../docs/adrs/007-openbao-instead-of-infisical.md)) |
 | [`registry/`](registry/README.md) | Docker registry for the images CI builds |
 | [`seaweedfs/`](seaweedfs/README.md) | Shared S3 object store |
 | [`observability/`](observability/README.md) | Grafana, Loki, Promtail, Prometheus, Tempo, cAdvisor, node-exporter |

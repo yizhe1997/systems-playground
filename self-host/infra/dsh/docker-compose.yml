@@ -1,5 +1,5 @@
 # Shared by the Tailscale sidecar below (hindsight's compose uses the same shape). Userspace networking, so no
-# capabilities and no /dev/net/tun. TS_AUTHKEY (Infisical, prod) is only needed the first time: after that the
+# capabilities and no /dev/net/tun. TS_AUTHKEY (OpenBao) is only needed the first time: after that the
 # device's identity lives in its state volume, so an empty value at a later deploy changes nothing.
 x-tailscale-env: &tailscale-env
   TS_AUTHKEY: ${TS_AUTHKEY:-}

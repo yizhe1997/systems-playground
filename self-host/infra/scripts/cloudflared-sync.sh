@@ -18,7 +18,7 @@
 # and use only URL-path and regex characters; anything else is refused (hostname left unrouted).
 #
 # Polls rather than streams `docker events`, matching this repo's existing house style for
-# retry/health-check loops (see wsl-startup.sh's Infisical/registry polling) - simpler, and
+# retry/health-check loops (see wsl-startup.sh's registry polling) - simpler, and
 # self-healing if this script itself was briefly down or missed a moment.
 #
 # Runs as a systemd user unit (self-host/infra/scripts/systemd/cloudflared-sync.service,

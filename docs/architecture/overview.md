@@ -15,7 +15,7 @@ One machine runs everything in this repo: a Windows mini PC with Ubuntu under WS
 | **infra** | [`self-host/infra/`](../../self-host/infra/) | `$INFRA_BASE_DIR` (`~/infra`) | Services that everything else shares: secrets, the image registry, storage, monitoring, the agent tooling. Always on. |
 | **apps** | [`self-host/apps/`](../../self-host/apps/) | `$APP_BASE_DIR` (`~/apps`) | Independent applications. Each one uses the infra and nothing from another app. |
 
-At boot, systemd starts the infra layer and then the apps layer ([boot](../setup/boot.md)). Within infra, Infisical starts first and the registry second, because every other service needs their secrets or images.
+At boot, systemd starts the infra layer and then the apps layer ([boot](../setup/boot.md)). Within infra, the registry starts first, because other services pull their images from it.
 
 ## How traffic gets in
 
@@ -35,14 +35,13 @@ There are two doors. A service uses one or the other, and that choice sits in it
 | Hindsight | [`infra/hindsight`](../../self-host/infra/hindsight/) | Agent memory shared by every coding agent | **Public:** API and MCP `memory.<HOST>` (keyed). Control Plane UI: tailnet `memory-ui` |
 | dsh | [`infra/dsh`](../../self-host/infra/dsh/) | An isolated AI agent harness | Tailnet: `dsh` |
 | LiteLLM | [`infra/litellm`](../../self-host/infra/litellm/) | The MCP hub that holds tool tokens; each client gets a scoped key | Tailnet: `litellm` |
-| Infisical | [`infra/infisical`](../../self-host/infra/infisical/) | Secrets manager. Deploys read every secret from it | Tailnet: `infisical` |
-| OpenBao | [`infra/openbao`](../../self-host/infra/openbao/) | Secrets manager replacing Infisical; migration in progress, nothing reads from it yet | Tailnet: `openbao` |
+| OpenBao | [`infra/openbao`](../../self-host/infra/openbao/) | Secrets manager. Deploys read every secret from it, and it rotates them weekly | Tailnet: `openbao` |
 | Observability | [`infra/observability`](../../self-host/infra/observability/) | Logs (Loki, Promtail), metrics (Prometheus, cAdvisor, node-exporter), traces (Tempo), Grafana | Tailnet: `grafana` |
 | Penpot | [`infra/penpot`](../../self-host/infra/penpot/) | Design tool (open-source Figma alternative) | Tailnet: `penpot` |
 | n8n | [`infra/n8n`](../../self-host/infra/n8n/) | Workflow automation | Tailnet: `n8n` |
 | Registry | [`infra/registry`](../../self-host/infra/registry/) | Docker registry for the images CI builds | Host only: `localhost:5000` |
 
-Tailnet names are `<name>.<TS_TAILNET>`, e.g. `grafana.tail1234.ts.net`. Grafana, Penpot, n8n and the SeaweedFS admin UI have their own logins, so they can also be made public, each with its own switch (`GRAFANA_PUBLIC=true` and so on, [networking](networking.md#optional-public-switches)). dsh, LiteLLM, the Hindsight UI and Infisical have no such switch.
+Tailnet names are `<name>.<TS_TAILNET>`, e.g. `grafana.tail1234.ts.net`. Grafana, Penpot, n8n and the SeaweedFS admin UI have their own logins, so they can also be made public, each with its own switch (`GRAFANA_PUBLIC=true` and so on, [networking](networking.md#optional-public-switches)). dsh, LiteLLM, the Hindsight UI and OpenBao have no such switch.
 
 Hindsight's language models are not on this host. They run on a separate GPU machine on the LAN ([Hindsight README](../../self-host/infra/hindsight/README.md)).
 
@@ -53,7 +52,7 @@ Hindsight's language models are not on this host. They run on a separate GPU mac
 </a>
 
 1. **A push to `main`.** Every service has its own `deploy-*` workflow, and each one runs only when its own folder changes. Services built from this repo (portfolio, Tradecraft, n8n, dsh) first go through a `build-*` workflow, which pushes an image to the registry. Both kinds run on the host's runner ([deploys](../operations/deploys.md)).
-2. **Secrets at deploy time.** The workflow signs in to Infisical with a machine identity and runs `docker compose up` under `infisical run`, so secrets are never committed and live only in the running containers' environment ([ADR 002](../adrs/002-infisical-secret-injection.md)).
+2. **Secrets at deploy time.** The workflow signs in to OpenBao with the job's GitHub OIDC token and runs `docker compose up` under `bao-run.py`, so secrets are never committed and live only in the running containers' environment. A weekly scheduled run of the same workflow rotates them first ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)).
 3. **Version bumps.** Third-party images are pinned to exact versions. Renovate runs every 6 hours on a GitHub-hosted runner and opens a PR for each new version. Merging that PR deploys it like any other change ([image updates](../operations/image-updates.md)).
 
 The runner never runs a `pull_request` workflow. This repo is public, and a fork's PR must never get to run code on the host ([ADR 001](../adrs/001-cicd-secrets-and-runner-trust-boundary.md)).
@@ -67,10 +66,11 @@ Each stateful service keeps its data in named Docker volumes. Every night, each 
 | ADR | Decision |
 |---|---|
 | [001](../adrs/001-cicd-secrets-and-runner-trust-boundary.md) | A self-hosted runner on a public repo: what may trigger it |
-| [002](../adrs/002-infisical-secret-injection.md) | Secrets come from self-hosted Infisical at deploy time, not from `.env` files |
+| [002](../adrs/002-infisical-secret-injection.md) | Secrets come from a self-hosted manager at deploy time, not from `.env` files (Infisical; superseded by 007) |
 | [003](../adrs/003-native-docker-engine-over-docker-desktop.md) | Native Docker Engine inside WSL2, not Docker Desktop |
 | [004](../adrs/004-dsh-isolation-and-access.md) | How the dsh agent harness is isolated and kept away from API keys |
 | [005](../adrs/005-tailscale-for-owner-only-services.md) | Owner-only services move off the internet onto Tailscale |
 | [006](../adrs/006-renovate-for-image-updates.md) | Self-hosted Renovate PRs replace Watchtower |
+| [007](../adrs/007-openbao-instead-of-infisical.md) | OpenBao replaces Infisical, so secrets can rotate on a schedule |
 
 Each app keeps its own ADRs in its folder, for example [`apps/portfolio/adrs/`](../../self-host/apps/portfolio/adrs/).

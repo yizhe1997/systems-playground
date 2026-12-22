@@ -11,7 +11,7 @@ services:
       - REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd
     volumes:
       # Image blobs go in a named volume, matching every other stateful service in this repo
-      # (n8n's postgres, uptime-kuma, infisical's postgres/redis) — never a host bind-mount for
+      # (n8n's postgres, uptime-kuma, openbao) — never a host bind-mount for
       # data that matters, see the Filebrowser SQLite/WSL2 incident for why.
       - registry_data:/var/lib/registry
       # The htpasswd file itself is just a static credentials file regenerated fresh on every

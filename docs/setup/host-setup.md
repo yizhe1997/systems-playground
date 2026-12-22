@@ -31,7 +31,7 @@ bash bootstrap.sh; rm -f bootstrap.sh
 
 The script stops with instructions at the three steps only a person can do: `cloudflared tunnel login` (a browser sign-in), `cloudflared tunnel create`, and runner registration (it needs a fresh token from GitHub). After each one, re-run the script from the clone: `cd ~/systems-playground && make bootstrap`.
 
-Infisical's first admin, org and machine identity stay manual, because nothing can authenticate to Infisical before they exist. See the [Infisical README](../../self-host/infra/infisical/README.md).
+OpenBao's unseal key, init and `setup.sh` stay manual, because they create the keys everything else depends on. See the [OpenBao README](../../self-host/infra/openbao/README.md).
 
 **Check:** `docker --version` and `cloudflared --version` both print a version, and `ls ~/infra ~/apps` shows both folders.
 
@@ -83,9 +83,8 @@ How routes get added after that is in [networking](../architecture/networking.md
 | `TS_TAILNET` | `tail1234.ts.net` | The tailnet name for the owner-only services |
 | `TUNNEL_NAME` | `tunnel` | The tunnel `cloudflared-sync` routes through |
 | `CLOUDFLARED_SYNC_ENABLED` | `true` | Turns on label-driven routing |
-| `INFISICAL_SITE_URL`, `INFISICAL_PROJECT_ID`, `INFISICAL_CLIENT_ID` | | No longer used by deploys, which read OpenBao ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)). Delete once Infisical is retired |
 
-Optional variables (`*_SUBDOMAIN` overrides, the `*_PUBLIC` switches, backup retention) are described where they are used: [networking](../architecture/networking.md), [backups](../operations/backups.md). GitHub *secrets* hold only what has to exist before Infisical does, or apart from it: `INFISICAL_CLIENT_SECRET`, Infisical's own bootstrap values (`INFISICAL_AUTH_SECRET`, `INFISICAL_ENCRYPTION_KEY`, `INFISICAL_POSTGRES_PASSWORD`, `TS_AUTHKEY`), `DISCORD_WEBHOOK_INFRA_ALERTS` and `RENOVATE_TOKEN`. Everything else lives in Infisical ([ADR 002](../adrs/002-infisical-secret-injection.md)).
+Optional variables (`*_SUBDOMAIN` overrides, the `*_PUBLIC` switches, backup retention) are described where they are used: [networking](../architecture/networking.md), [backups](../operations/backups.md). GitHub *secrets* hold only what has to exist before OpenBao does, or apart from it: `OPENBAO_UNSEAL_KEY` and `TS_AUTHKEY` (OpenBao's own), `DISCORD_WEBHOOK_INFRA_ALERTS` and `RENOVATE_TOKEN`. Everything else lives in OpenBao ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)).
 
 A deploy also writes `HOST` into the service's own `.env` on the host. The reason: at boot, `wsl-startup.sh` runs a bare `docker compose up -d` without the GitHub variables, and the compose files refuse to render a tunnel label with an empty `HOST`. Secrets that contain a hostname (for example `NEXTAUTH_URL`) are not derived from `HOST` and must be changed by hand.
 
@@ -98,7 +97,7 @@ This repo is public and the runner is self-hosted. Never trigger a self-hosted j
 Deploy in boot order, using **Actions → <workflow> → Run workflow**:
 
 1. *Deploy Infra - Scripts* (needs *Test Infra Scripts* green first) and *Deploy App - Scripts*
-2. *Deploy Infra - Infisical*, then finish its manual setup ([README](../../self-host/infra/infisical/README.md))
+2. *Deploy Infra - OpenBao*, then finish its manual setup ([README](../../self-host/infra/openbao/README.md))
 3. *Deploy Infra - Registry*
 4. *Deploy Infra - LiteLLM*, before dsh: dsh joins its network
 5. Everything else, in any order. A `build-*` workflow must have pushed an image before its `deploy-*` can pull it.

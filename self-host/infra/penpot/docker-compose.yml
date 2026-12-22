@@ -1,7 +1,7 @@
 ## Penpot — self-hosted Figma alternative, adopted specifically to get out from under Figma's
 ## Starter-plan MCP rate limit (10 calls/min even on a Full seat) hit while wireframing Tradecraft.
 ## Adapted from the official compose file (penpot/penpot develop/docker/images/docker-compose.yaml,
-## fetched 2026-09-24) to this repo's conventions: secrets via .env/Infisical instead of hardcoded
+## fetched 2026-09-24) to this repo's conventions: secrets via .env/OpenBao instead of hardcoded
 ## `penpot`/`penpot`/`change-this-insecure-key`, named local volumes (matching registry's pattern),
 ## cloudflared-sync labels on the one service that needs to be reachable (frontend).
 ## Renovate bumps the pinned version of all five Penpot images together.

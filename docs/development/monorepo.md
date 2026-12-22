@@ -36,11 +36,11 @@ What each stack is and who can reach it: [system overview](../architecture/overv
 
 ## Adding an infra service
 
-1. `make new-infra slug=<slug> name="<Name>"`. This scaffolds `self-host/infra/<slug>/` and `.github/workflows/deploy-infra-<slug>.yml` (with Infisical secrets and the fail-fast checks).
+1. `make new-infra slug=<slug> name="<Name>"`. This scaffolds `self-host/infra/<slug>/` and `.github/workflows/deploy-infra-<slug>.yml` (with OpenBao secrets and the fail-fast checks).
 2. Fill in `docker-compose.yml`, `README.md` and `.env.example`. Pin the image.
 3. The boot script discovers it automatically.
 4. Add it to the [overview](../architecture/overview.md) and the [port map](../architecture/networking.md#host-port-map).
 
 ## Moving an app out
 
-Each app is self-contained, so moving one to its own repository means moving `self-host/apps/<slug>/` and its workflows. What it uses from infra (Infisical, the registry, SeaweedFS, the tunnel labels) is configuration, not code, so it can point at the same services or at new ones.
+Each app is self-contained, so moving one to its own repository means moving `self-host/apps/<slug>/` and its workflows. What it uses from infra (OpenBao, the registry, SeaweedFS, the tunnel labels) is configuration, not code, so it can point at the same services or at new ones.

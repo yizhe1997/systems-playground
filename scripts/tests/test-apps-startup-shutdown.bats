@@ -4,7 +4,7 @@
 # single source of truth, the workflow just calls it via bats. Requires Docker and the bats-core
 # submodule (scripts/tests/vendor/bats-core — run `git submodule update --init` once if missing).
 #
-# Simpler than the infra layer's: no Postgres/infisical special case, no cloudflared tunnel step.
+# Simpler than the infra layer's: no registry special case, no cloudflared tunnel step.
 # Just auto-discovery + docker compose up/down, run once in setup_file(), asserted independently
 # by each @test below.
 

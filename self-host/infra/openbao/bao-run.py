@@ -1,6 +1,6 @@
 """Run a command with the secrets in OpenBao's secret/infra as environment variables.
 
-Drop-in for `infisical run --env=prod -- <command>` in deploy workflows:
+Used by deploy workflows like this:
 
     python3 self-host/infra/openbao/bao-run.py -- bash -c '...'
 

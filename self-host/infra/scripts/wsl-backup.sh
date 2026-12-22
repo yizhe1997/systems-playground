@@ -79,7 +79,7 @@ done
 # of the tarballs below; if the dump fails, the live volume is still tarred as a fallback.
 # Overridable via env so the test suite can use fixture names (see test-infra-backup-restore.bats).
 # shellcheck disable=SC2206
-PG_DATABASES=(${PG_DATABASES_OVERRIDE:-infisical:db n8n:db penpot:penpot-postgres hindsight:db litellm:db})
+PG_DATABASES=(${PG_DATABASES_OVERRIDE:-n8n:db penpot:penpot-postgres hindsight:db litellm:db})
 
 echo "[*] Dumping Postgres databases (services stay up)..."
 PG_DUMPED_VOLS=()
@@ -163,11 +163,9 @@ for VOL in "${VOLS_TO_BACKUP[@]}"; do
 done
 
 # --- 3. Known bind-mounted host paths that hold real state, not covered by a Docker volume ---
-# Not auto-discoverable like volumes are — add a line here any time a service starts persisting
-# something to a plain host path instead of a named volume.
-declare -A BIND_PATHS=(
-  ["infisical_env"]="$SCRIPT_DIR/infisical/.env"
-)
+# Empty today: no infra service persists anything to a plain host path. Not auto-discoverable
+# like volumes are — add a line here the day one does.
+declare -A BIND_PATHS=()
 echo "[*] Backing up known bind-mounted paths..."
 for NAME in "${!BIND_PATHS[@]}"; do
   SRC="${BIND_PATHS[$NAME]}"

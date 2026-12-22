@@ -2,7 +2,7 @@
 # network and calls http://litellm:4000 with its own virtual key. Owner access is over Tailscale only (ADR 005).
 
 # Same shape as the other Tailscale sidecars (dsh, hindsight). Userspace networking, so no capabilities and no
-# /dev/net/tun. TS_AUTHKEY (Infisical, prod) is only needed the first time: after that the device's identity lives in
+# /dev/net/tun. TS_AUTHKEY (OpenBao) is only needed the first time: after that the device's identity lives in
 # its state volume, so an empty value at a later deploy changes nothing.
 x-tailscale-env: &tailscale-env
   TS_AUTHKEY: ${TS_AUTHKEY:-}

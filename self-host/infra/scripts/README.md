@@ -15,9 +15,9 @@ No `CLOUDFLARED_LOG_DIR` anymore — `cloudflared`/`cloudflared-sync` run under 
 
 | Script | Runs when | What it does |
 |---|---|---|
-| `wsl-startup.sh` | `ExecStart` of the `systems-playground-infra.service` systemd oneshot (installed by `scripts/bootstrap.sh`) | Brings up every `self-host/infra/*/docker-compose.yml` (Infisical first, health-checked, since everything else depends on it for secrets; the self-hosted registry second, reachability-checked, since services like n8n pull their image from it rather than a public registry — see below). No longer starts Docker itself or the Cloudflare tunnel/sync loop — those are `systemd`'s job now (`docker.service`, `cloudflared.service`, `cloudflared-sync.service`), independent of this script's own lifecycle. See [boot](../../../docs/setup/boot.md) for the full picture, including the one Windows-side step this doesn't cover on a WSL2 host. |
+| `wsl-startup.sh` | `ExecStart` of the `systems-playground-infra.service` systemd oneshot (installed by `scripts/bootstrap.sh`) | Brings up every `self-host/infra/*/docker-compose.yml` (the self-hosted registry first, reachability-checked, since services like n8n pull their image from it rather than a public registry — see below). No longer starts Docker itself or the Cloudflare tunnel/sync loop — those are `systemd`'s job now (`docker.service`, `cloudflared.service`, `cloudflared-sync.service`), independent of this script's own lifecycle. See [boot](../../../docs/setup/boot.md) for the full picture, including the one Windows-side step this doesn't cover on a WSL2 host. |
 | `wsl-shutdown.sh` | `ExecStop` of the same `systems-playground-infra.service` unit | Stops every discovered infra service. |
-| `wsl-backup.sh` | Daily, via `systems-playground-infra-backup.timer` (systemd, installed by `scripts/bootstrap.sh`). See below. | Dumps each Postgres database (`pg_dump -Fc`, no downtime), backs up every other Docker named volume belonging to an infra-layer service, plus known bind-mounted paths (Infisical's `.env`). Scoped to this layer only — see "How volumes get scoped" below. The apps layer has its own independent `wsl-backup.sh` (`self-host/apps/scripts/`) for its own volumes. |
+| `wsl-backup.sh` | Daily, via `systems-playground-infra-backup.timer` (systemd, installed by `scripts/bootstrap.sh`). See below. | Dumps each Postgres database (`pg_dump -Fc`, no downtime), backs up every other Docker named volume belonging to an infra-layer service, plus any known bind-mounted paths (none today). Scoped to this layer only — see "How volumes get scoped" below. The apps layer has its own independent `wsl-backup.sh` (`self-host/apps/scripts/`) for its own volumes. |
 | `cloudflared-sync.sh` | Opt-in (`CLOUDFLARED_SYNC_ENABLED=true`), runs as its own `cloudflared-sync.service` systemd user unit, `Restart=always` | Keeps `~/.cloudflared/config.yml`'s ingress rules — and the matching Cloudflare DNS records — in sync with whichever running containers (anywhere on the host, not just this layer) are labelled `cloudflare.tunnel.hostname` / `cloudflare.tunnel.port`. See "Automatic Cloudflare Tunnel routing" below. |
 
 `systemd/` in this directory holds the unit files `scripts/bootstrap.sh` installs for this layer (`cloudflared.service`, `cloudflared-sync.service` as user units in `~/.config/systemd/user/`; `systems-playground-infra.service` and `systems-playground-infra-backup.service`/`.timer` as system units in `/etc/systemd/system/`, plus enabling Docker's own `docker.service`) — see [boot](../../../docs/setup/boot.md) for what each one does and why `cloudflared`/`cloudflared-sync` specifically are user-level rather than system-level.
@@ -38,9 +38,9 @@ To keep some paths of a published service off the internet, add `cloudflare.tunn
 
 Off by default (`CLOUDFLARED_SYNC_ENABLED` falls back to `false`) — turning it on is a deliberate choice, since it means `cloudflared` can restart itself automatically whenever a labelled container's set changes.
 
-## Why the registry starts second
+## Why the registry starts first
 
-`wsl-startup.sh` discovers services by globbing `$SCRIPT_DIR/*/docker-compose.yml` and, absent any special-casing, would start them in whatever order that glob returns — alphabetical on most filesystems, which puts `n8n` before `registry`. That's backwards: n8n's compose file pulls a prebuilt image from the self-hosted registry (`${REGISTRY_HOST}/systems-playground-n8n`) rather than building locally, so if `docker compose pull` runs for n8n before the registry container is up and accepting connections, the pull fails and n8n never starts. The script special-cases the registry the same way it special-cases Infisical: start it, then poll until it's reachable, before moving on to the general "everything else" loop. The reachability check deliberately uses `curl -s -o /dev/null` (checking curl's own exit code) rather than `curl -f` (checking HTTP status) — the registry requires htpasswd auth on `/v2/`, so a fully-up registry still returns `401`, which `-f` would misread as "not ready."
+`wsl-startup.sh` discovers services by globbing `$SCRIPT_DIR/*/docker-compose.yml` and, absent any special-casing, would start them in whatever order that glob returns — alphabetical on most filesystems, which puts `n8n` before `registry`. That's backwards: n8n's compose file pulls a prebuilt image from the self-hosted registry (`${REGISTRY_HOST}/systems-playground-n8n`) rather than building locally, so if `docker compose pull` runs for n8n before the registry container is up and accepting connections, the pull fails and n8n never starts. The script special-cases the registry: start it, then poll until it's reachable, before moving on to the general "everything else" loop. The reachability check deliberately uses `curl -s -o /dev/null` (checking curl's own exit code) rather than `curl -f` (checking HTTP status) — the registry requires htpasswd auth on `/v2/`, so a fully-up registry still returns `401`, which `-f` would misread as "not ready."
 
 ## How volumes get scoped to this layer
 
@@ -62,19 +62,16 @@ Everything from one run lives together under `$BACKUP_DIR/<YYYYMMDD_HHMMSS>/` �
 |---|---|---|
 | `pg_<directory>_<service>.dump` | A `pg_dump -Fc` of one Postgres database, taken with the service still running. That service's data volume is then **not** tarred (the dump replaces it); if a dump fails, the volume is tarred live as a fallback and an alert fires. | `pg-restore.sh <directory>:<service> <file>` — see "Restoring a Postgres database". |
 | `volume_<name>.tar.gz` | A Docker named volume, contents tarred from its root. `<name>` is the exact Docker volume name at backup time (check `docker volume ls` or just read the filename). | Recreate/locate the Docker volume `<name>`, extract into it. |
-| `bind_infisical_env.tar.gz` | Infisical's own `.env` — its bootstrap `INFISICAL_ENCRYPTION_KEY`/`INFISICAL_AUTH_SECRET`, not stored anywhere else. | `$INFRA_BASE_DIR/infisical/` |
 
 ## Restoring
 
-**Read this part first, don't skip straight to the commands:** if you're restoring Infisical from scratch (new host, or its volume got wiped), the `.env` file must go back *before* you touch its Postgres volume or start the container. Everything in Infisical's database is encrypted with the key in that `.env` — restore the database without it and every secret in there is permanently unreadable, backup or not. There's no recovery path if you get this order wrong.
+**Read this part first, don't skip straight to the commands:** OpenBao's data is encrypted with `OPENBAO_UNSEAL_KEY`, a GitHub secret that also lives in your password manager. A restored `openbao_data` volume is useless without that exact key, and every other stack's deploy needs OpenBao. So OpenBao goes first.
 
 Recommended order for a full disaster-recovery restore (fresh host):
 
-1. Deploy this repo's compose files to the host as usual (via the deploy workflows, or manually) — you need the directory structure in place before restoring into it.
-2. Restore `bind_infisical_env.tar.gz` into `$INFRA_BASE_DIR/infisical/` first.
-3. Bring up only Infisical's `db` container and restore `pg_infisical_db.dump` with `pg-restore.sh` (see "Restoring a Postgres database"), then restore `volume_<infisical redis_data>.tar.gz` (generic recipe below).
-4. Start Infisical, confirm it's healthy (`curl http://localhost:8090/api/status` — port comes from [its docker-compose.yml](../infisical/docker-compose.yml), check there if this ever changes) before doing anything else.
-5. Restore every other infra service's volumes and bind-mounted paths in any order — n8n, SeaweedFS (its `seaweedfs_data` volume holds every bucket, including the portfolio's resumes), uptime-kuma, registry. Portfolio and other apps are backed up separately — see [the apps-layer scripts README](../../apps/scripts/README.md).
+1. Deploy this repo's compose files to the host as usual (via the deploy workflows, or manually) — you need the directory structure in place before restoring into it. *Deploy Infra - OpenBao* also writes the unseal key into its `.env`.
+2. Restore `volume_openbao_data.tar.gz` (generic recipe below), then start OpenBao and confirm it is unsealed: `docker exec openbao bao status` shows `Sealed false`.
+3. Restore every other infra service's databases and volumes in any order — n8n, Penpot, Hindsight, LiteLLM, SeaweedFS (its `seaweedfs_data` volume holds every bucket, including the portfolio's resumes), uptime-kuma, registry. Portfolio and other apps are backed up separately — see [the apps-layer scripts README](../../apps/scripts/README.md).
 
 ### Restoring a Docker volume
 
@@ -115,9 +112,3 @@ cd "$BASE/<directory>" && docker compose start <app service>
 `$BASE` is `$INFRA_BASE_DIR`. The list of databases is `PG_DATABASES` at the top of `wsl-backup.sh`; add a line there when a new service brings its own Postgres. Restoring needs a running container of the same service, so on a fresh host bring up the (empty) Postgres container first, then restore into it.
 
 **Later options (not built):** a UI such as Backrest (restic) could back up the `backups/` folder with deduplication and encryption, and send it off-host when a target exists. It need not be Postgres-only: any other datastore added later can use the same folder. Off-host copies are skipped for now to save money.
-
-### Restoring a bind-mounted path
-
-```bash
-tar xzf bind_infisical_env.tar.gz -C "$INFRA_BASE_DIR/infisical/"
-```

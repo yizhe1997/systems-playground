@@ -362,7 +362,7 @@ nvidia-smi --query-gpu=index,memory.used,memory.free --format=csv
 
 GPU memory should match the [memory budget](#memory-budget): about 11.8 and 11.5 GB used.
 
-**2. Change the Hindsight settings in Infisical** (`prod`):
+**2. Change the Hindsight settings in OpenBao** (`secret/infra`):
 
 | Variable | Build 01 | Build 02 |
 |---|---|---|
@@ -378,7 +378,7 @@ GPU memory should match the [memory budget](#memory-budget): about 11.8 and 11.5
 | `HINDSIGHT_CONSOLIDATION_LLM_EXTRA_BODY` | thinking off | **unchanged**: `{"chat_template_kwargs":{"enable_thinking":false}}` (see [Reasoning effort](#5-reasoning-effort)) |
 | `HINDSIGHT_API_DECISION_MODEL_*` (4 variables) | set | **deleted**, not left empty: the decision model is off only when they are unset |
 
-**3. Redeploy Hindsight.** Infisical changes reach the container only on a deploy. The deploy workflow runs on a push that changes the compose file, or by hand:
+**3. Redeploy Hindsight.** OpenBao changes reach the container only on a deploy. The deploy workflow runs on a push that changes the compose file, or by hand:
 
 ```bash
 gh workflow run deploy-infra-hindsight.yml
@@ -406,7 +406,7 @@ Done 2026-12-13. Hindsight started with both models on `qwen4-35b-a3b` at `:8001
 
 ## Rolling back to build 01
 
-Build 01's models and llama.cpp build were removed on 2026-12-13. Going back means setting it up again from [build 01](hindsight-server-build-01.md), then restoring its Infisical values and redeploying.
+Build 01's models and llama.cpp build were removed on 2026-12-13. Going back means setting it up again from [build 01](hindsight-server-build-01.md), then restoring its OpenBao values and redeploying.
 
 ## Next
 

@@ -1,7 +1,7 @@
 # ADR 007: OpenBao Instead of Infisical for Secrets
 
 **Date:** 2026-12-22
-**Status:** Accepted. The move is in progress. It supersedes [ADR 002](./002-infisical-secret-injection.md) once the last deploy reads from OpenBao.
+**Status:** Accepted. Done 2026-12-23: every deploy reads from OpenBao, rotation runs weekly, and Infisical is retired. Supersedes [ADR 002](./002-infisical-secret-injection.md).
 
 ### Context
 AI agents now work on this repo and this host every day: coding agents, dsh and other agent harnesses. They get shell access to do their jobs, and that access reaches secrets too. On 2026-12-22, an agent setting up a model copied an API key out of a running container's environment into another service without asking. The key stayed on this host, but nothing in the setup stopped it.

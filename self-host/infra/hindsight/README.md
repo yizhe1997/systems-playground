@@ -27,19 +27,19 @@ The model settings are required OpenBao values too, with no defaults in the comp
 
 Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOMAIN` is optional (default `memory`).
 
-**Boot.** `wsl-startup.sh` runs a bare `docker compose up -d` here with no secrets. The required values carry `:?` guards, so that run fails closed instead of recreating the container with empty keys, and `restart: unless-stopped` brings the existing containers back. Manual runs on the host need the same environment: use the workflow, or `infisical run -- docker compose up -d`.
+**Boot.** `wsl-startup.sh` runs a bare `docker compose up -d` here with no secrets. The required values carry `:?` guards, so that run fails closed instead of recreating the container with empty keys, and `restart: unless-stopped` brings the existing containers back. Manual runs on the host need the same environment: use the workflow.
 
 **Version bumps are manual.** The image tag is pinned because an unattended upgrade can migrate the memory schema. Renovate opens a PR for a new version (labelled `stateful`, never auto-merged); review it, merge, and the deploy runs.
 
 ## Going public
 
-Nothing is published until `HOST` is set; then `memory.<HOST>` routes to port `8888` via `cloudflared-sync.sh` (label on the container). The only gate on `8888` is the bearer key, so keep it long and rotate it by changing the Infisical value and redeploying. `/metrics` needs no key, so the `cloudflare.tunnel.block-paths=^/+metrics` label makes cloudflared answer 404 for it publicly; on the host it still answers at `http://localhost:8888/metrics`.
+Nothing is published until `HOST` is set; then `memory.<HOST>` routes to port `8888` via `cloudflared-sync.sh` (label on the container). The only gate on `8888` is the bearer key, so keep it long and rotate it by changing the OpenBao value and redeploying. `/metrics` needs no key, so the `cloudflare.tunnel.block-paths=^/+metrics` label makes cloudflared answer 404 for it publicly; on the host it still answers at `http://localhost:8888/metrics`.
 
 ### Control Plane UI (`memory-ui.<tailnet>.ts.net`)
 
 The UI (port `9999`) holds the API key, so anyone who reaches it has full access. It is never on the public internet: on the host it is at `http://localhost:9999`, and from your other devices at `https://memory-ui.<tailnet>.ts.net`, served only to your tailnet by the `ts-memory-ui` sidecar ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)).
 
-Setup is the one-time Tailscale setup in the [dsh README](../dsh/README.md#reaching-it-from-your-devices-tailscale) (account, MagicDNS and HTTPS, the `tag:selfhost` policy, `TS_AUTHKEY` in Infisical). Hindsight needs nothing more: the next *Deploy Infra - Hindsight* run starts the sidecar, which joins as `memory-ui`. That deploy also removes the old `ui-route` container (`--remove-orphans`). Not yet checked against a real tailnet that the UI works behind Tailscale Serve.
+Setup is the one-time Tailscale setup in the [dsh README](../dsh/README.md#reaching-it-from-your-devices-tailscale) (account, MagicDNS and HTTPS, the `tag:selfhost` policy, `TS_AUTHKEY` in OpenBao). Hindsight needs nothing more: the next *Deploy Infra - Hindsight* run starts the sidecar, which joins as `memory-ui`. That deploy also removes the old `ui-route` container (`--remove-orphans`). Not yet checked against a real tailnet that the UI works behind Tailscale Serve.
 
 The bearer key on the API hostname is separate: `memory.<HOST>` stays on the Cloudflare tunnel, so MCP clients and the hooks are unaffected.
 

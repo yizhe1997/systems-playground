@@ -15,8 +15,8 @@ Requires=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# Infisical's own health-check loop alone can take up to 5 minutes before falling through
-# (see wsl-startup.sh), plus up to 5 more for the registry - comfortably generous margin over
+# The registry's readiness loop alone can take up to 5 minutes before falling through
+# (see wsl-startup.sh), plus pulls for every other stack - comfortably generous margin over
 # that worst case rather than systemd's 90s default, which would kill this mid-startup.
 TimeoutStartSec=900
 ExecStart=/bin/bash <INFRA_BASE_DIR>/wsl-startup.sh

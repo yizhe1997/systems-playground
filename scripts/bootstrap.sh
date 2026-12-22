@@ -239,7 +239,7 @@ else
     ok "docker.service enabled — will start automatically on boot from now on."
   fi
 
-  # 10b. Infra layer (Infisical, registry, everything else under $INFRA_BASE_DIR) as a native
+  # 10b. Infra layer (OpenBao, registry, everything else under $INFRA_BASE_DIR) as a native
   # boot-time oneshot. On a WSL2 host this replaces Windows Task Scheduler as the direct trigger
   # for wsl-startup.sh/wsl-shutdown.sh entirely — Task Scheduler's only remaining job becomes
   # making sure the WSL2 VM itself boots at all (see docs/setup/boot.md), since systemd
@@ -373,7 +373,7 @@ ok "Bootstrap complete."
 cat <<EOF
 
 Remaining one-time manual setup (not scriptable — see each doc for why):
-  - Infisical admin/org/machine-identity setup: self-host/infra/infisical/README.md ("Bootstrap" section)
+  - OpenBao unseal key, init and setup.sh: self-host/infra/openbao/README.md ("Set up" section)
   - Windows/WSL2 hosts only: a Task Scheduler entry that just wakes the WSL2 VM at boot (systemd
     inside Ubuntu now handles everything past that point) — docs/setup/boot.md.
 EOF

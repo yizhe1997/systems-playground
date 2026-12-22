@@ -22,7 +22,7 @@ docker compose up --build -d
 
 ## Deploy
 
-Where it is reachable (public through the tunnel, or tailnet only), which workflows build and deploy it, and which secrets it reads from Infisical.
+Where it is reachable (public through the tunnel, or tailnet only), which workflows build and deploy it, and which secrets it reads from OpenBao.
 
 ## Related Decisions
 

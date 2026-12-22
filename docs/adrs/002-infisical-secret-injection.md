@@ -1,7 +1,7 @@
 # ADR 002: Runtime Secret Injection via Infisical Instead of Plaintext `.env` Files
 
 **Date:** 2026-07-11
-**Status:** Accepted
+**Status:** Superseded by [ADR 007](./007-openbao-instead-of-infisical.md) (2026-12-23). Infisical is retired; the idea here, secrets injected at deploy time instead of `.env` files, carries on with OpenBao.
 
 ### Context
 Every deploy workflow today ([`deploy-app-portfolio.yml`](../../.github/workflows/deploy-app-portfolio.yml), [`deploy-infra-n8n.yml`](../../.github/workflows/deploy-infra-n8n.yml), [`deploy-infra-uptime-kuma.yml`](../../.github/workflows/deploy-infra-uptime-kuma.yml), `deploy-infra-watchtower.yml` (since removed, see [ADR 006](006-renovate-for-image-updates.md))) follows the same pattern: GitHub Actions secrets/vars are read into the job's environment, then written out with a shell heredoc — `cat <<EOF > "$TARGET/.env" ... EOF` — onto the self-hosted runner's disk, where `docker compose` reads them via `env_file: .env`.

@@ -1,6 +1,6 @@
 # Deploys
 
-Deploying is merging to `main`. Every stack has its own workflow, and the only thing that triggers it is a change to that stack's own files. Deploy workflows run on the self-hosted runner on the host. They don't `git pull`: each run checks out the repo, copies the stack's compose files to `$INFRA_BASE_DIR/<slug>/` or `$APP_BASE_DIR/<slug>/`, and runs `docker compose pull && up -d` under `infisical run`, so the containers get their secrets ([ADR 002](../adrs/002-infisical-secret-injection.md)).
+Deploying is merging to `main`. Every stack has its own workflow, and the only thing that triggers it is a change to that stack's own files. Deploy workflows run on the self-hosted runner on the host. They don't `git pull`: each run checks out the repo, copies the stack's compose files to `$INFRA_BASE_DIR/<slug>/` or `$APP_BASE_DIR/<slug>/`, and runs `docker compose pull && up -d` under `bao-run.py`, so the containers get their secrets from OpenBao ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)).
 
 Docs-only commits deploy nothing.
 
@@ -25,7 +25,7 @@ All of them live in [`.github/workflows/`](../../.github/workflows/). Most can a
 | Deploy App - Tradecraft | *Build and Push Tradecraft* finishes. Lands as `compose.yml`, like dsh. |
 | Deploy Infra - n8n | *Build and Push n8n* finishes |
 | Deploy Infra - dsh | *Build and Push dsh* finishes. The compose file lands as `compose.yml`, so the boot script skips it ([dsh README](../../self-host/infra/dsh/README.md)). |
-| Deploy Infra - Hindsight, Infisical, LiteLLM, OpenBao, Observability, Penpot, Registry, SeaweedFS, Uptime Kuma | That stack's folder changes. Hindsight ignores `.md`/`.svg` changes. Observability also reloads or restarts whichever services' config changed. |
+| Deploy Infra - Hindsight, LiteLLM, OpenBao, Observability, Penpot, Registry, SeaweedFS, Uptime Kuma | That stack's folder changes. Hindsight ignores `.md`/`.svg` changes. Observability also reloads or restarts whichever services' config changed. |
 | Deploy Infra - Scripts / Deploy App - Scripts | *Test Infra Scripts* / *Test Apps Scripts* pass on `main`. These copy the boot, backup and restore scripts to the host. |
 
 **Test** (GitHub-hosted runner; these also run on pull requests, which is safe because they never touch the host):

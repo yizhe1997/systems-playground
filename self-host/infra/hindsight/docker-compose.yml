@@ -54,7 +54,7 @@ services:
       - HINDSIGHT_API_OTEL_TRACES_ENABLED=true
       - HINDSIGHT_API_OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318
       # Auth. Every request needs "Authorization: Bearer <key>" or gets a 401. The :? makes a bare
-      # `docker compose up -d` at host boot (wsl-startup.sh has no Infisical secrets) fail closed
+      # `docker compose up -d` at host boot (wsl-startup.sh has no OpenBao secrets) fail closed
       # instead of recreating the container with an empty key; the running container is restored
       # by `restart: unless-stopped` either way.
       - HINDSIGHT_API_TENANT_EXTENSION=hindsight_api.extensions.builtin.tenant:ApiKeyTenantExtension
@@ -62,7 +62,7 @@ services:
       # The Control Plane UI proxies to the API from inside this container; without a key it gets
       # 401 on every call once the tenant extension is on. Same key, loopback-only UI.
       - HINDSIGHT_CP_DATAPLANE_API_KEY=${HINDSIGHT_TENANT_API_KEY}
-      # --- Models. Everything below comes from Infisical (or .env), nothing about a provider, URL, model
+      # --- Models. Everything below comes from OpenBao (or .env), nothing about a provider, URL, model
       # or key is fixed in this file. The values for the local-model setup (three servers on the AI
       # server, reached over the LAN) are in hindsight-server-build-00.md.
       #
@@ -143,7 +143,7 @@ services:
   # The Control Plane UI holds the API key, so it is never on the public internet. This sidecar joins
   # your tailnet as the device memory-ui (https://memory-ui.<tailnet>.ts.net) and serves the UI to
   # tailnet devices only (ADR 005). Same shape as the sidecars in dsh's compose: userspace networking,
-  # no capabilities, TS_AUTHKEY (Infisical, prod) needed only the first time, identity kept in the volume.
+  # no capabilities, TS_AUTHKEY (OpenBao) needed only the first time, identity kept in the volume.
   ts-memory-ui:
     image: tailscale/tailscale:v1.106.6
     restart: unless-stopped

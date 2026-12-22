@@ -14,7 +14,7 @@ jobs:
     runs-on: self-hosted
     env:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
-      # OpenBao's own bootstrap secrets are GitHub secrets, like Infisical's: it cannot read them
+      # OpenBao's own bootstrap secrets are GitHub secrets: it cannot read them
       # from itself. See self-host/infra/openbao/README.md.
       OPENBAO_UNSEAL_KEY: ${{ secrets.OPENBAO_UNSEAL_KEY }}
       TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}

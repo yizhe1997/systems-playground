@@ -19,7 +19,7 @@ There's no `APP_LOG_DIR` GitHub var wired here either (same as infra's `INFRA_LO
 
 ## How volumes get scoped to this layer
 
-Same mechanism as the infra layer: each service directory discovered under `$APP_BASE_DIR` (currently `portfolio/`) doubles as a Docker Compose project name (the directory basename), and Compose auto-tags every volume it creates with `com.docker.compose.project=<project-name>`. `wsl-backup.sh` filters `docker volume ls` by that label per discovered directory, rather than backing up every volume on the host — that's what keeps this layer's backups from picking up infra's volumes (Infisical's Postgres, n8n's data, etc.).
+Same mechanism as the infra layer: each service directory discovered under `$APP_BASE_DIR` (currently `portfolio/`) doubles as a Docker Compose project name (the directory basename), and Compose auto-tags every volume it creates with `com.docker.compose.project=<project-name>`. `wsl-backup.sh` filters `docker volume ls` by that label per discovered directory, rather than backing up every volume on the host — that's what keeps this layer's backups from picking up infra's volumes (n8n's Postgres and data, etc.).
 
 No external-volume exceptions here today (unlike n8n's over in the infra layer) — every volume the portfolio declares (`redis_data`, `rabbitmq_data`, `redpanda_data`) is a normal Compose-managed volume, so it always carries the project label.
 
@@ -84,8 +84,8 @@ docker run --rm \
 cd "$APP_BASE_DIR/<service>" && docker compose start   # or `up -d` if it was never running
 ```
 
-Nothing here depends on restore ordering the way Infisical's `.env` does on the infra side — restore any app's volumes independently, in any order.
+Nothing here depends on restore ordering the way OpenBao does on the infra side — restore any app's volumes independently, in any order.
 
 ## Boot ordering
 
-This layer depends on infra being up first (Infisical for secrets already baked into containers on ordinary reboots, SeaweedFS for the portfolio backend's resume files, etc.). That ordering is now enforced by `systemd` directly — `self-host/apps/scripts/systemd/systems-playground-apps.service` declares `After=systems-playground-infra.service` (deliberately not `Requires=`, so a failed infra oneshot doesn't hard-block this layer from still attempting to start — `wsl-startup.sh` here does not itself wait on or verify infra's health either). See [boot](../../../docs/setup/boot.md) for the full picture.
+This layer depends on infra being up first (SeaweedFS for the portfolio backend's resume files, etc.). That ordering is now enforced by `systemd` directly — `self-host/apps/scripts/systemd/systems-playground-apps.service` declares `After=systems-playground-infra.service` (deliberately not `Requires=`, so a failed infra oneshot doesn't hard-block this layer from still attempting to start — `wsl-startup.sh` here does not itself wait on or verify infra's health either). See [boot](../../../docs/setup/boot.md) for the full picture.

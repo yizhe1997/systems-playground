@@ -30,7 +30,7 @@ Open the launch URL once per browser; it is exchanged for a 30-day session cooki
 
 ## Deploy
 
-`build-infra-dsh.yml` builds the three images into the self-hosted registry; `deploy-infra-dsh.yml` then pulls them to `$INFRA_BASE_DIR/dsh` with secrets from Infisical (`prod`): `OPENROUTER_API_KEY` and/or `ANTHROPIC_API_KEY`, plus the shared `REGISTRY_*` ones. Use dedicated keys with spend limits.
+`build-infra-dsh.yml` builds the three images into the self-hosted registry; `deploy-infra-dsh.yml` then pulls them to `$INFRA_BASE_DIR/dsh` with secrets from OpenBao: `OPENROUTER_API_KEY` and/or `ANTHROPIC_API_KEY`, plus the shared `REGISTRY_*` ones. Use dedicated keys with spend limits.
 
 - **Boot.** The workflow installs the file as `compose.yml`, not `docker-compose.yml`, on purpose: `wsl-startup.sh` runs a bare `docker compose up -d` on every `*/docker-compose.yml`, which would recreate the gateway with blank keys. Under this name the boot script skips it and `restart: unless-stopped` restores the existing containers. `docker compose stop` is the kill switch and survives a reboot.
 - **Manual runs on the host** need the same environment. Use the workflow (or `python3 ~/infra/openbao/bao-run.py -- docker compose up -d` [with `BAO_TOKEN` set](../openbao/README.md#running-a-command-with-the-secrets)); a bare `docker compose up -d` there blanks the keys.
@@ -55,7 +55,7 @@ wsl -e bash -c "cd ~/infra/dsh && sh link.sh"
 ```
 
   It prints the Tailscale `https://dsh.<tailnet>.ts.net` link when `TS_TAILNET` is set, otherwise the loopback one. `sh link.sh local` forces the loopback link.
-- **From anywhere (GitHub or Discord):** run the *dsh - Send Launch Link* workflow (Actions → Run workflow, from the website or mobile app). The link is posted to a private Discord channel and masked in the public run log. When `TS_TAILNET` is set the message carries two links with the same token: the Tailscale one for any device on your tailnet, and a loopback one (`http://127.0.0.1:…`) that only works in a browser on the host machine, as the fallback for model and settings editing. It needs a Discord webhook URL stored in Infisical as `DSH_LINK_WEBHOOK_URL`.
+- **From anywhere (GitHub or Discord):** run the *dsh - Send Launch Link* workflow (Actions → Run workflow, from the website or mobile app). The link is posted to a private Discord channel and masked in the public run log. When `TS_TAILNET` is set the message carries two links with the same token: the Tailscale one for any device on your tailnet, and a loopback one (`http://127.0.0.1:…`) that only works in a browser on the host machine, as the fallback for model and settings editing. It needs a Discord webhook URL stored in OpenBao as `DSH_LINK_WEBHOOK_URL`.
 
 Either way the link is a credential. It is useless on a device that is not on your tailnet, and it stops working when dsh next restarts (until then it can be reused), so keep the Discord channel private.
 

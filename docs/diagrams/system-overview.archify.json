@@ -8,8 +8,8 @@
 {"id":"cloudflared","type":"backend","label":"cloudflared","sublabel":"Routes from compose labels","icon":"gateway","detail":"cloudflared-sync.sh reads cloudflare.tunnel.hostname/port labels every 30 s and writes the ingress rules and DNS records."},
 {"id":"sidecars","type":"security","label":"Tailscale sidecars","sublabel":"One tailnet device per service","icon":"lock","detail":"tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)."},
 {"id":"public","type":"backend","label":"Public services","sublabel":"Portfolio, Tradecraft, Kuma, S3 API, memory API","icon":"server"},
-{"id":"private","type":"backend","label":"Owner-only services","sublabel":"dsh, LiteLLM, Grafana, Penpot, n8n, Infisical","icon":"server"},
-{"id":"infisical","type":"security","label":"Infisical","sublabel":"Secrets, read at deploy time","icon":"key"},
+{"id":"private","type":"backend","label":"Owner-only services","sublabel":"dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI","icon":"server"},
+{"id":"openbao","type":"security","label":"OpenBao","sublabel":"Secrets, rotated weekly","icon":"key"},
 {"id":"registry","type":"database","label":"Registry","sublabel":"Images built by CI","icon":"bucket"},
 {"id":"volumes","type":"database","label":"Docker volumes","sublabel":"Postgres, SQLite, S3 objects"},
 {"id":"backups","type":"database","label":"Nightly backups","sublabel":"Same disk, 14 days"},
@@ -18,7 +18,7 @@
 {"id":"renovate","type":"external","label":"Renovate","sublabel":"GitHub-hosted, every 6 h","icon":"sync"},
 {"id":"gpu","type":"external","label":"GPU machine","sublabel":"Hindsight's LLMs, on the LAN","icon":"ai"}
 ],
-"boundaries":[{"kind":"region","label":"The host: WSL2 Ubuntu, native Docker","wraps":["cloudflared","sidecars","public","private","infisical","registry","volumes","backups","runner"]}],
+"boundaries":[{"kind":"region","label":"The host: WSL2 Ubuntu, native Docker","wraps":["cloudflared","sidecars","public","private","openbao","registry","volumes","backups","runner"]}],
 "connections":[
 {"id":"c1","from":"visitor","to":"cfedge","label":"HTTPS","variant":"emphasis"},
 {"id":"c2","from":"cfedge","to":"cloudflared","label":"Down the tunnel","variant":"emphasis","detail":"cloudflared holds an outbound connection; no router port is open."},
@@ -26,7 +26,7 @@
 {"id":"c4","from":"owner","to":"sidecars","label":"Tailnet HTTPS","variant":"security"},
 {"id":"c5","from":"sidecars","to":"private","label":"Serve proxy","variant":"security"},
 {"id":"c6","from":"github","to":"runner","label":"push / workflow_run jobs","detail":"Never pull_request: a fork must not run code on the host (ADR 001)."},
-{"id":"c7","from":"runner","to":"infisical","label":"Fetch secrets"},
+{"id":"c7","from":"runner","to":"openbao","label":"Fetch secrets"},
 {"id":"c8","from":"runner","to":"registry","label":"Push / pull images"},
 {"id":"c9","from":"runner","to":"public","label":"compose up"},
 {"id":"c10","from":"runner","to":"private","label":"compose up"},

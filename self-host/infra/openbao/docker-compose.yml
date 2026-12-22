@@ -31,7 +31,7 @@ services:
       - databases
 
   # Tailscale sidecar: device "openbao", serving the UI and API over HTTPS to tailnet devices only.
-  # Same settings as ts-infisical. Its auth key is a GitHub secret because this stack cannot read
+  # Same settings as the other ts-* sidecars. Its auth key is a GitHub secret because this stack cannot read
   # secrets from itself.
   ts-openbao:
     image: tailscale/tailscale:v1.106.6
