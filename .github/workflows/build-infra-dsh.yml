@@ -15,7 +15,6 @@ permissions:
 jobs:
   build-and-push:
     runs-on: self-hosted
-    env:
 
     steps:
       - name: Check out repository
