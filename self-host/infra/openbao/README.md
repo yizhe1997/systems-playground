@@ -96,7 +96,7 @@ Set up so far: Tradecraft.
 | Stand up OpenBao | Done |
 | Copy every secret across and check it matches | Done, 2026-12-22 (48 secrets) |
 | Switch every deploy over | Done, 2026-12-22: all 17 workflows ran once from OpenBao and passed |
-| Prove rotation works (app secrets and Postgres passwords) | Built and tested on throwaway copies; first live run on Tradecraft next |
+| Prove rotation works (app secrets and Postgres passwords) | Tradecraft: first live rotation passed 2026-12-22. Other stacks next, one at a time |
 | Retire Infisical | After rotation is proven |
 
 Infisical still runs, but nothing reads from it any more. **Change secrets in OpenBao only.** New workflows from the [template](../_template/deploy-workflow.yml.template) already use [`bao-run.py`](bao-run.py).
