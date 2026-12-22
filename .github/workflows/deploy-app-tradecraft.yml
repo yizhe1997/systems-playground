@@ -47,7 +47,7 @@ jobs:
           APP_DIR="$APP_BASE_DIR/tradecraft"
           mkdir -p "$APP_DIR"
 
-          # Secret names in OpenBao's shared secret/infra carry a TRADECRAFT_ prefix so they cannot collide with the
+          # Secret names in OpenBao (secret/infra) carry a TRADECRAFT_ prefix so they cannot collide with the
           # portfolio own NEXTAUTH_SECRET and friends; the compose files use the plain names, mapped here.
           : "${TRADECRAFT_POSTGRES_PASSWORD:?TRADECRAFT_POSTGRES_PASSWORD must be set in OpenBao (secret/infra)}"
           : "${TRADECRAFT_NEXTAUTH_SECRET:?TRADECRAFT_NEXTAUTH_SECRET must be set in OpenBao (secret/infra)}"
