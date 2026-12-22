@@ -15,7 +15,16 @@ on:
     workflows: ["Build and Push n8n"]
     types:
       - completed
+  # Rotation (self-host/infra/openbao/README.md#rotation): every Saturday, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao change the Postgres password, then restarts n8n with it.
+  schedule:
+    - cron: "0 20 * * 6" # Saturday 20:00 UTC, an hour after Tradecraft
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (the Postgres password) before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +42,7 @@ jobs:
       N8N_SUBDOMAIN: ${{ vars.N8N_SUBDOMAIN }}
       N8N_PUBLIC: ${{ vars.N8N_PUBLIC }}
       TS_TAILNET: ${{ vars.TS_TAILNET }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -40,13 +50,13 @@ jobs:
 
       - name: Deploy n8n
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate-db n8n:n8n-db-1:n8n); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
           : "${N8N_POSTGRES_PASSWORD:?N8N_POSTGRES_PASSWORD must be set in OpenBao (secret/infra)}"
-          : "${N8N_BASIC_AUTH_PASSWORD:?N8N_BASIC_AUTH_PASSWORD must be set in OpenBao (secret/infra)}"
           export N8N_POSTGRES_USER="${N8N_POSTGRES_USER:-n8n}"
-          export N8N_BASIC_AUTH_USER="${N8N_BASIC_AUTH_USER:-admin}"
           # n8n builds its editor and webhook URLs from N8N_HOST, so it follows where n8n is served
           # (ADR 005): the public name when N8N_PUBLIC=true, else the tailnet name, else the
           # OpenBao value. Any N8N_PUBLIC other than "true" is dropped, because compose treats
@@ -92,7 +102,14 @@ jobs:
           docker compose pull
           echo "🔄 Restarting n8n..."
           docker compose up -d
-          echo "✅ n8n deployed."
+          # n8n has no container healthcheck, so wait for its readiness endpoint, which needs the
+          # database: a wrong password fails the deploy here instead of going unnoticed.
+          for i in $(seq 1 36); do
+            curl -sf -o /dev/null http://127.0.0.1:5678/healthz/readiness && break
+            [ "$i" = 36 ] && { echo "❌ n8n not ready after 3 minutes"; docker compose logs --tail 30 n8n; exit 1; }
+            sleep 5
+          done
+          echo "✅ n8n deployed and ready."
           '
 
       - name: Prune old images
