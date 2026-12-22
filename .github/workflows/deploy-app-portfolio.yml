@@ -18,7 +18,18 @@ on:
     workflows: ["Build and Push Backend", "Build and Push Frontend"]
     types:
       - completed
+  # Rotation (self-host/infra/openbao/README.md#rotation): every Saturday, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao replace NEXTAUTH_SECRET and ADMIN_API_KEY, then
+  # restarts both containers with them. The NEXTAUTH_SECRET change signs the owner out of the admin
+  # pages; signing in again is all it takes. Only the frontend and backend hold ADMIN_API_KEY.
+  schedule:
+    - cron: "0 23 * * 6" # Saturday 23:00 UTC, an hour after Hindsight
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (NEXTAUTH_SECRET, ADMIN_API_KEY) before deploying
+        type: boolean
+        default: false
 
 concurrency:
   # Backend and frontend builds finish independently, so a single push
@@ -49,6 +60,7 @@ jobs:
       PORTFOLIO_SUBDOMAIN: ${{ vars.PORTFOLIO_SUBDOMAIN }}
       PORTFOLIO_API_SUBDOMAIN: ${{ vars.PORTFOLIO_API_SUBDOMAIN }}
       S3_SUBDOMAIN: ${{ vars.S3_SUBDOMAIN }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -58,7 +70,9 @@ jobs:
         run: |
           # bao-run.py injects every secret in OpenBao's secret/infra as a real environment
           # variable into the wrapped script below. Nothing above this point holds a secret value.
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate NEXTAUTH_SECRET --rotate ADMIN_API_KEY); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${APP_BASE_DIR:?APP_BASE_DIR repository variable must be set}"
           : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
@@ -124,7 +138,15 @@ jobs:
 
           echo "🔄 Gracefully recreating containers..."
           docker compose up -d
-          
+
+          # Neither container has a healthcheck, so wait for both to answer: a deploy that leaves
+          # them down fails here instead of going unnoticed.
+          for i in $(seq 1 36); do
+            curl -sf -o /dev/null http://127.0.0.1:18085/health && curl -sf -o /dev/null http://127.0.0.1:18086/ && break
+            [ "$i" = 36 ] && { echo "❌ portfolio not answering after 3 minutes"; docker compose logs --tail 30; exit 1; }
+            sleep 5
+          done
+
           echo "🧹 Cleaning up old images..."
           docker image prune -f
 
