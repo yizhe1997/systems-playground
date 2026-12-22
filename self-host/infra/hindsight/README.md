@@ -12,7 +12,7 @@ Shared infra: every agent on the host uses it. See the [system overview](../../.
 | `db` | `pgvector/pgvector:pg16` | Hindsight's store. Named volume `postgres_data`. |
 | `ts-memory-ui` | `tailscale/tailscale` (pinned) | Serves the Control Plane UI over HTTPS to your tailnet only, as the device `memory-ui` (ADR 005). Userspace networking, no capabilities. |
 
-The language models are not in this stack: they run on a separate GPU machine on the LAN, as systemd services that start at boot, so they should be up before this service starts. The current build is [Hindsight server build 02](hindsight-server-build-02.md): one model, split over both GPUs, serves the main and the consolidation calls, and the optional decision model is off. Earlier builds: [00](hindsight-server-build-00.md), [01](hindsight-server-build-01.md). Embeddings run locally inside the image.
+The language models are not in this stack: they run on a separate GPU machine on the LAN, as systemd services that start at boot, so they should be up before this service starts. Hindsight doesn't call them directly: its model calls go through the [LiteLLM hub](../litellm/README.md#models) at `http://litellm:4000/v1`, over the `litellm-clients` network, with a key that can use only `qwen4-35b-a3b`. So LiteLLM has to be up too, and its stack deployed before this one. The current build is [Hindsight server build 02](hindsight-server-build-02.md): one model, split over both GPUs, serves the main and the consolidation calls, and the optional decision model is off. Earlier builds: [00](hindsight-server-build-00.md), [01](hindsight-server-build-01.md). Embeddings run locally inside the image.
 
 ## Deploy
 
@@ -20,8 +20,8 @@ Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/i
 
 - `HINDSIGHT_POSTGRES_PASSWORD`, only until the first rotation: after that OpenBao owns it and changes it every Saturday 22:00 UTC, or on demand (Run workflow, tick *Rotate secrets*; [rotation](../openbao/README.md#rotation))
 - `HINDSIGHT_TENANT_API_KEY` — the bearer key clients send. Generate with `openssl rand -hex 32`.
-- `HINDSIGHT_LLM_API_KEY` — the key of the main LLM server.
-- `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the key of the consolidation LLM server.
+- `HINDSIGHT_LLM_API_KEY` — Hindsight's LiteLLM virtual key (models: `qwen4-35b-a3b` only; MCP blocked).
+- `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the same key.
 
 The model settings are required OpenBao values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The values for the current setup are in [build 02](hindsight-server-build-02.md).
 

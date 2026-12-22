@@ -2,7 +2,7 @@
 
 Shared infra, used across the host. See the [system overview](../../../docs/architecture/overview.md).
 
-One gateway that other stacks call instead of holding tokens themselves. Today it is the **MCP hub**: it holds the tokens for GitHub, PostHog, Grafana, n8n, Hindsight and the rest, and each client gets a [virtual key](https://docs.litellm.ai/docs/proxy/virtual_keys) limited to what it may use. It is also meant to become the one **model gateway** (Anthropic, OpenRouter and the self-hosted Qwen4) for dsh, Hindsight and other agent harnesses; that is not set up yet.
+One gateway that other stacks call instead of holding tokens themselves. Today it is the **MCP hub**: it holds the tokens for GitHub, PostHog, Grafana, n8n, Hindsight and the rest, and each client gets a [virtual key](https://docs.litellm.ai/docs/proxy/virtual_keys) limited to what it may use. It is also the **model gateway**: since 2026-12-23 Hindsight calls the self-hosted Qwen4 through it. dsh and other agent harnesses, and hosted models (Anthropic, OpenRouter), are not on it yet.
 
 | Service | Image | Role |
 |---|---|---|
@@ -58,11 +58,19 @@ Models live in the database (`STORE_MODEL_IN_DB`), added in the UI (*Models → 
 
 | Name | Upstream | Notes |
 |---|---|---|
-| `qwen4-35b-a3b` | `openai/qwen4-35b-a3b` at `http://<gpu-box>:8001/v1`, the GPU box's llama-server ([Hindsight build 02](../hindsight/hindsight-server-build-02.md)) | 2 slots of 32k context, shared with Hindsight: an agent request takes one of Hindsight's two. Too small for harnesses that need 64k (Hermes). The upstream key is the GPU box's `qwen.key`, entered in the UI and stored encrypted in the database; OpenBao keeps the other copy. Changing it on the GPU box means updating it here too. |
+| `qwen4-35b-a3b` | `openai/qwen4-35b-a3b` at `http://<gpu-box>:8001/v1`, the GPU box's llama-server ([Hindsight build 02](../hindsight/hindsight-server-build-02.md)) | 2 slots of 32k context, shared with Hindsight: an agent request takes one of Hindsight's two. Too small for harnesses that need 64k (Hermes). The upstream key is the GPU box's `qwen.key`, entered in the UI and stored encrypted in the database. Those two are its only copies, so keep one in your password manager too. Changing it on the GPU box means updating it here. |
 
 Checked on 2026-12-22, through the hub:
 - `chat_template_kwargs` reaches llama-server unchanged, whether sent at the top level or inside `extra_body`. That's the field Hindsight uses for `reasoning_effort` and `enable_thinking`. Seen with a temporary capture upstream; with `enable_thinking: false` the reply had no reasoning.
 - A tool call round trip works: the model called the tool with the right arguments, then answered from its result.
+
+**Clients.** Each one gets its own virtual key, allowed only the models it needs. A key with no MCP servers chosen can use **all** of them, so block MCP on a model-only key explicitly.
+
+| Client | Key allows | Reaches the hub at |
+|---|---|---|
+| Hindsight | `qwen4-35b-a3b` only, MCP blocked | `http://litellm:4000/v1`, over `litellm-clients` |
+
+Checked on 2026-12-23 with Hindsight's key, from inside its container: it sees only `qwen4-35b-a3b`, lists 0 MCP tools ("not allowed to access any MCP servers"), and gets 403 on admin routes. A memory saved and searched through Hindsight showed up in the hub's log as model calls from Hindsight, all 200.
 
 ## MCP tools
 

@@ -1,6 +1,6 @@
 # Hindsight server build 02
 
-> **Live since 2026-12-13.** Hindsight runs on this build. What is left of the switch-over (the LiteLLM tools and a reboot check) is listed under [Switching Hindsight over](#switching-hindsight-over).
+> **Live since 2026-12-13.** Hindsight runs on this build. Since 2026-12-23 it reaches the model through the LiteLLM hub instead of directly ([Through LiteLLM](#through-litellm)). What is left of the switch-over (the LiteLLM tools and a reboot check) is listed under [Switching Hindsight over](#switching-hindsight-over).
 
 Build 02 replaces build 01's three models (Qwen 3.6 with its experts in RAM, Gemma 4, and the hs-decide decision model) with **one model on one llama.cpp server**:
 
@@ -20,6 +20,7 @@ The first half of this page is the setup as it stands. The second half, [How it 
 - [Why this layout](#why-this-layout)
 - [How it got here](#how-it-got-here)
 - [Switching Hindsight over](#switching-hindsight-over)
+- [Through LiteLLM](#through-litellm)
 - [Rolling back to build 01](#rolling-back-to-build-01)
 - [Next](#next)
 
@@ -403,6 +404,21 @@ Done 2026-12-13. Hindsight started with both models on `qwen4-35b-a3b` at `:8001
 **5. Turn the clients back on.** Set `"disabled": false` in `~/.hindsight/coding-agent.json` on the PC, re-enable the LiteLLM `hindsight_personal` tools, and check one retain end to end.
 
 **6. Check a reboot** (optional, any later time). Reboot the AI box and confirm that `hindsight-qwen4` comes up on its own and is the only thing on port 8001.
+
+## Through LiteLLM
+
+On 2026-12-23 Hindsight's model calls moved from the GPU box to the [LiteLLM hub](../litellm/README.md#models), which forwards them to the same llama-server. Hindsight now holds a LiteLLM key that can use only `qwen4-35b-a3b` and no MCP tools, instead of the GPU box's key. Its compose file joins the `litellm-clients` network to reach the hub.
+
+| Variable | Before | Now |
+|---|---|---|
+| `HINDSIGHT_LLM_BASE_URL` | `http://<AI_SERVER_HOST>:8001/v1` | **`http://litellm:4000/v1`** |
+| `HINDSIGHT_LLM_API_KEY` | `<QWEN_KEY>` | **Hindsight's LiteLLM key** |
+| `HINDSIGHT_CONSOLIDATION_LLM_BASE_URL` | `http://<AI_SERVER_HOST>:8001/v1` | **`http://litellm:4000/v1`** |
+| `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` | `<QWEN_KEY>` | **Hindsight's LiteLLM key** |
+
+The model name and both `EXTRA_BODY` values are unchanged: the hub passes `chat_template_kwargs` through as it is. Checked through the hub with Hindsight's key: `reasoning_effort` low gave a short reasoning, `enable_thinking` false gave none, and a memory saved and searched through Hindsight worked, with its model calls in the hub's log.
+
+Going back to the direct path means setting the four values back to the left column and redeploying. `<QWEN_KEY>` is `qwen.key` on the GPU box.
 
 ## Rolling back to build 01
 
