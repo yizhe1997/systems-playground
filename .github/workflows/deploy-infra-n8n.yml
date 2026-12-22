@@ -17,6 +17,10 @@ on:
       - completed
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token, used to log in to OpenBao as role "deploy"
+
 jobs:
   deploy:
     # Skip if this run was triggered by a failed/cancelled build — no point redeploying the old
@@ -29,58 +33,23 @@ jobs:
       N8N_SUBDOMAIN: ${{ vars.N8N_SUBDOMAIN }}
       N8N_PUBLIC: ${{ vars.N8N_PUBLIC }}
       TS_TAILNET: ${{ vars.TS_TAILNET }}
-      INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
-      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-      INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
-      INFISICAL_DOMAIN: ${{ vars.INFISICAL_SITE_URL || 'http://localhost:8090' }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Install Infisical CLI
-        run: |
-          # Set repo variable INFISICAL_CLI_VERSION (e.g. 0.45.21) to pin; unset = latest release.
-          LATEST_TAG="${{ vars.INFISICAL_CLI_VERSION }}"
-          if [ -z "$LATEST_TAG" ]; then
-            LATEST_TAG=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/Infisical/cli/releases/latest | sed 's#.*/tag/##')
-          fi
-          LATEST_TAG="v${LATEST_TAG#v}"
-          VERSION="${LATEST_TAG#v}"
-          curl -sL "https://github.com/Infisical/cli/releases/download/${LATEST_TAG}/cli_${VERSION}_linux_amd64.tar.gz" -o infisical-cli.tar.gz
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf infisical-cli.tar.gz -C "$HOME/.local/bin" infisical
-          chmod +x "$HOME/.local/bin/infisical"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          rm infisical-cli.tar.gz
-
-      - name: Authenticate to Infisical
-        id: infisical-auth
-        run: |
-          : "${INFISICAL_CLIENT_ID:?INFISICAL_CLIENT_ID repository variable must be set}"
-          : "${INFISICAL_CLIENT_SECRET:?INFISICAL_CLIENT_SECRET repository secret must be set}"
-          : "${INFISICAL_PROJECT_ID:?INFISICAL_PROJECT_ID repository variable must be set}"
-          TOKEN=$(infisical login --domain="$INFISICAL_DOMAIN" --method=universal-auth \
-            --client-id="$INFISICAL_CLIENT_ID" --client-secret="$INFISICAL_CLIENT_SECRET" \
-            --plain --silent)
-          echo "::add-mask::$TOKEN"
-          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
-
       - name: Deploy n8n
-        env:
-          INFISICAL_TOKEN: ${{ steps.infisical-auth.outputs.token }}
         run: |
-          infisical run --domain="$INFISICAL_DOMAIN" --token="$INFISICAL_TOKEN" \
-            --projectId="$INFISICAL_PROJECT_ID" --env=prod -- bash -c '
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
-          : "${N8N_POSTGRES_PASSWORD:?N8N_POSTGRES_PASSWORD must be set in Infisical}"
-          : "${N8N_BASIC_AUTH_PASSWORD:?N8N_BASIC_AUTH_PASSWORD must be set in Infisical}"
+          : "${N8N_POSTGRES_PASSWORD:?N8N_POSTGRES_PASSWORD must be set in OpenBao (secret/infra)}"
+          : "${N8N_BASIC_AUTH_PASSWORD:?N8N_BASIC_AUTH_PASSWORD must be set in OpenBao (secret/infra)}"
           export N8N_POSTGRES_USER="${N8N_POSTGRES_USER:-n8n}"
           export N8N_BASIC_AUTH_USER="${N8N_BASIC_AUTH_USER:-admin}"
           # n8n builds its editor and webhook URLs from N8N_HOST, so it follows where n8n is served
           # (ADR 005): the public name when N8N_PUBLIC=true, else the tailnet name, else the
-          # Infisical value. Any N8N_PUBLIC other than "true" is dropped, because compose treats
+          # OpenBao value. Any N8N_PUBLIC other than "true" is dropped, because compose treats
           # every non-empty value as on.
           if [ "${N8N_PUBLIC:-}" != "true" ]; then unset N8N_PUBLIC; fi
           if [ -n "${N8N_PUBLIC:-}" ]; then
@@ -109,8 +78,8 @@ jobs:
 
           cd "$TARGET" || { echo "❌ Directory $TARGET not found!"; exit 1; }
 
-          : "${REGISTRY_USERNAME:?REGISTRY_USERNAME must be set in Infisical}"
-          : "${REGISTRY_PASSWORD:?REGISTRY_PASSWORD must be set in Infisical}"
+          : "${REGISTRY_USERNAME:?REGISTRY_USERNAME must be set in OpenBao (secret/infra)}"
+          : "${REGISTRY_PASSWORD:?REGISTRY_PASSWORD must be set in OpenBao (secret/infra)}"
           # No hard requirement on REGISTRY_HOST: this deploy runs on the same self-hosted
           # runner/host as the registry container itself (port 5000, see
           # self-host/infra/registry/docker-compose.yml), so localhost:5000 is always correct

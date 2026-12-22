@@ -33,6 +33,10 @@ concurrency:
   group: deploy-portfolio
   cancel-in-progress: false
 
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token, used to log in to OpenBao as role "deploy"
+
 jobs:
   deploy:
     # Skip if this run was triggered by a failed/cancelled build — no point redeploying the old
@@ -45,56 +49,16 @@ jobs:
       PORTFOLIO_SUBDOMAIN: ${{ vars.PORTFOLIO_SUBDOMAIN }}
       PORTFOLIO_API_SUBDOMAIN: ${{ vars.PORTFOLIO_API_SUBDOMAIN }}
       S3_SUBDOMAIN: ${{ vars.S3_SUBDOMAIN }}
-      INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
-      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-      INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
-      INFISICAL_DOMAIN: ${{ vars.INFISICAL_SITE_URL || 'http://localhost:8090' }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Install Infisical CLI
-        # No sudo/apt: self-hosted runner's service account very likely doesn't have passwordless
-        # sudo configured, which fails immediately in a non-interactive CI context (no TTY to
-        # prompt). Downloading the release binary straight to a user-writable dir sidesteps that
-        # entirely instead of requiring a sudoers change on the host.
-        run: |
-          # Set repo variable INFISICAL_CLI_VERSION (e.g. 0.45.21) to pin; unset = latest release.
-          LATEST_TAG="${{ vars.INFISICAL_CLI_VERSION }}"
-          if [ -z "$LATEST_TAG" ]; then
-            LATEST_TAG=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/Infisical/cli/releases/latest | sed 's#.*/tag/##')
-          fi
-          LATEST_TAG="v${LATEST_TAG#v}"
-          VERSION="${LATEST_TAG#v}"
-          curl -sL "https://github.com/Infisical/cli/releases/download/${LATEST_TAG}/cli_${VERSION}_linux_amd64.tar.gz" -o infisical-cli.tar.gz
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf infisical-cli.tar.gz -C "$HOME/.local/bin" infisical
-          chmod +x "$HOME/.local/bin/infisical"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          rm infisical-cli.tar.gz
-
-      - name: Authenticate to Infisical
-        id: infisical-auth
-        run: |
-          : "${INFISICAL_CLIENT_ID:?INFISICAL_CLIENT_ID repository variable must be set}"
-          : "${INFISICAL_CLIENT_SECRET:?INFISICAL_CLIENT_SECRET repository secret must be set}"
-          : "${INFISICAL_PROJECT_ID:?INFISICAL_PROJECT_ID repository variable must be set}"
-          TOKEN=$(infisical login --domain="$INFISICAL_DOMAIN" --method=universal-auth \
-            --client-id="$INFISICAL_CLIENT_ID" --client-secret="$INFISICAL_CLIENT_SECRET" \
-            --plain --silent)
-          echo "::add-mask::$TOKEN"
-          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
-
       - name: Trigger Instant Zero-Downtime Deployment
-        env:
-          INFISICAL_TOKEN: ${{ steps.infisical-auth.outputs.token }}
         run: |
-          # infisical run injects every secret in this project/env as a real environment
-          # variable into the wrapped script below — nothing above this point ever held the
-          # actual secret values, only the Infisical credential used to fetch them.
-          infisical run --domain="$INFISICAL_DOMAIN" --token="$INFISICAL_TOKEN" \
-            --projectId="$INFISICAL_PROJECT_ID" --env=prod -- bash -c '
+          # bao-run.py injects every secret in OpenBao's secret/infra as a real environment
+          # variable into the wrapped script below. Nothing above this point holds a secret value.
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
           set -e
           : "${APP_BASE_DIR:?APP_BASE_DIR repository variable must be set}"
           : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
@@ -108,7 +72,8 @@ jobs:
           # No .env files written anymore. docker-compose.yml/docker-compose.prod.yml use
           # dollar-brace interpolation (environment blocks) instead of env_file, so docker
           # compose below reads every secret directly from its own process environment,
-          # the same one infisical run injected into. See docs/adrs/002-infisical-secret-injection.md.
+          # the same one bao-run.py injected into. See docs/adrs/002-infisical-secret-injection.md (the
+          # pattern) and docs/adrs/007-openbao-instead-of-infisical.md (the move to OpenBao).
           #
           # The one thing persisted beside the compose file is HOST (plus optional subdomain overrides),
           # which is not a secret. It lets a bare docker compose up -d at boot (wsl-startup.sh has no
@@ -126,8 +91,8 @@ jobs:
           echo "📁 Contents of $APP_DIR after copy:"
           ls -la "$APP_DIR"
 
-          : "${REGISTRY_USERNAME:?REGISTRY_USERNAME must be set in Infisical}"
-          : "${REGISTRY_PASSWORD:?REGISTRY_PASSWORD must be set in Infisical}"
+          : "${REGISTRY_USERNAME:?REGISTRY_USERNAME must be set in OpenBao (secret/infra)}"
+          : "${REGISTRY_PASSWORD:?REGISTRY_PASSWORD must be set in OpenBao (secret/infra)}"
           # No hard requirement on REGISTRY_HOST: this deploy runs on the same self-hosted
           # runner/host as the registry container itself (port 5000, see
           # self-host/infra/registry/docker-compose.yml), so localhost:5000 is always correct
@@ -141,11 +106,11 @@ jobs:
 
           # Resume files live in the SeaweedFS bucket from self-host/infra/seaweedfs (portfolio ADR 007),
           # reached at its public S3 address, which emailed resume links are presigned for. The access key
-          # is the shared one already in Infisical (SEAWEEDFS_S3_*); PORTFOLIO_S3_* override it.
+          # is the shared one already in OpenBao (SEAWEEDFS_S3_*); PORTFOLIO_S3_* override it.
           export S3_ACCESS_KEY="${PORTFOLIO_S3_ACCESS_KEY:-${SEAWEEDFS_S3_ACCESS_KEY:-}}"
           export S3_SECRET_KEY="${PORTFOLIO_S3_SECRET_KEY:-${SEAWEEDFS_S3_SECRET_KEY:-}}"
-          : "${S3_ACCESS_KEY:?SEAWEEDFS_S3_ACCESS_KEY (or PORTFOLIO_S3_ACCESS_KEY) must be set in Infisical}"
-          : "${S3_SECRET_KEY:?SEAWEEDFS_S3_SECRET_KEY (or PORTFOLIO_S3_SECRET_KEY) must be set in Infisical}"
+          : "${S3_ACCESS_KEY:?SEAWEEDFS_S3_ACCESS_KEY (or PORTFOLIO_S3_ACCESS_KEY) must be set in OpenBao (secret/infra)}"
+          : "${S3_SECRET_KEY:?SEAWEEDFS_S3_SECRET_KEY (or PORTFOLIO_S3_SECRET_KEY) must be set in OpenBao (secret/infra)}"
           export S3_ENDPOINT="https://${S3_SUBDOMAIN:-s3}.$HOST"
 
           # A container that failed its port bind on a previous deploy is left behind in
