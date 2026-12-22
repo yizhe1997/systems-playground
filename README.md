@@ -31,11 +31,9 @@ Start with the **[system overview](docs/architecture/overview.md)**. Each servic
 | | [Troubleshooting](docs/operations/troubleshooting.md) | Known failures and their fixes |
 | Development | [Monorepo structure](docs/development/monorepo.md) | Layout, rules, adding an app or an infra service |
 | | [Local development](docs/development/local-dev.md) | Running stacks locally, tests, hooks |
-| | [Contributing](CONTRIBUTING.md) | PR, commit and docs conventions |
-
-**Decisions.** Platform-wide ADRs are in [`docs/adrs/`](docs/adrs/), and app ADRs live with each app. ADRs record what was decided at the time. When a decision changes, write a new ADR that supersedes the old one, and leave the old one as it was.
-
-**Diagrams.** [`docs/diagrams/`](docs/diagrams/) holds standalone HTML diagrams made with [archify](https://github.com/tt-a1i/archify): open one in a browser for pan, zoom and themes. Most have an SVG or PNG for inline use. Newer ones keep their source as `<name>.archify.json`. To re-render one, run `archify finalize <type> <name>.archify.json <name>.html`, then `export-svg.mjs`.
+| | [Contributing](CONTRIBUTING.md) | PR, commit and docs conventions, how to write an ADR and re-render a diagram |
+| Decisions | [ADRs](docs/adrs/) | Platform-wide decisions and why they were made. App ADRs live with each app |
+| Diagrams | [Diagrams](docs/diagrams/) | Architecture and flow diagrams: open the HTML in a browser for pan, zoom and themes |
 
 ## Layout
 

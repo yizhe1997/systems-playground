@@ -31,6 +31,8 @@ This repo holds a self-hosted platform: shared infra and independent apps. This 
 - Use tables for structured, service-by-service, or per-item information (name, required?, used-by, fallback). Reserve prose for genuinely narrative content — why a decision was made, trade-offs weighed.
 - Use real markdown links (`[label](path)`) for anything linkable — another doc, an ADR, a workflow, a script. Not bare backtick paths.
 - Don't hardcode a list (services, workflows, directories) or a volatile value (port, hostname) that duplicates a file that already defines it — link to that file, or verify against the current repo state before writing it down. Duplicated facts are a second place to go stale.
+- **ADRs record what was decided at the time.** When a decision changes, write a new ADR that supersedes the old one. Leave the old one as it was, except its Status line, which changes to point to the new ADR (e.g. `Superseded by ADR 007`).
+- **Diagrams** in [`docs/diagrams/`](docs/diagrams/) are standalone HTML made with [archify](https://github.com/tt-a1i/archify). Most have an SVG or PNG for inline use, and newer ones keep their source as `<name>.archify.json`. To re-render one, run `archify finalize <type> <name>.archify.json <name>.html`, then `export-svg.mjs`.
 - Use a Mermaid diagram (fenced ` ```mermaid ` block) only for genuinely branching, sequential, or hierarchical content — not as decoration.
 - Define environment-specific or hardware-specific jargon once, precisely, then use a plain generic term (e.g. "the host") everywhere else.
 
