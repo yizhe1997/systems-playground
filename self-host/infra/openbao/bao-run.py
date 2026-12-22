@@ -15,7 +15,9 @@ Postgres passwords OpenBao manages (database/static-roles/<name>) arrive as <NAM
 win over a copy in secret/infra.
 
 Rotation, before the command runs (logs in as role "rotate" instead of "deploy"):
-    --rotate NAME      give secret/infra NAME a new random value (64 characters)
+    --rotate NAME[:PREFIX]
+                       give secret/infra NAME a new random value (64 characters), after PREFIX if
+                       one is given (LITELLM_MASTER_KEY:sk- for LiteLLM's sk- keys)
     --rotate-db USER:CONTAINER:DATABASE
                        have OpenBao change the password of Postgres user USER. The first time, it
                        brings the database under OpenBao: it creates OpenBao's own superuser
@@ -117,7 +119,8 @@ def main(argv):
     pairs = list(zip(opts[::2], opts[1::2]))
     if len(opts) % 2 or any(k not in ("--rotate", "--rotate-db") for k, _ in pairs):
         sys.exit(usage)
-    rotate = [v for k, v in pairs if k == "--rotate"]
+    prefixes = dict(v.partition(":")[::2] for k, v in pairs if k == "--rotate")
+    rotate = list(prefixes)
     db_specs = [v for k, v in pairs if k == "--rotate-db"]
 
     token = login(os.environ.get("BAO_ROLE") or ("rotate" if pairs else "deploy"))
@@ -126,7 +129,7 @@ def main(argv):
     if missing:  # a typo would otherwise add a new, unused secret
         sys.exit("bao-run: not in secret/infra, so not rotated: " + ", ".join(missing))
     if rotate:
-        new = {n: base64.b64encode(os.urandom(48)).decode() for n in rotate}
+        new = {n: prefixes[n] + base64.b64encode(os.urandom(48)).decode() for n in rotate}
         call(f"{ADDR}/v1/{SECRET_PATH}", token=token, body={"data": new}, method="PATCH",
              headers={"Content-Type": "application/merge-patch+json"})
         secrets.update(new)

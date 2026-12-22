@@ -31,9 +31,9 @@ Secrets in OpenBao (`secret/infra`); the deploy fails without any of them:
 
 | Secret | What |
 |---|---|
-| `LITELLM_MASTER_KEY` | Admin key, `sk-` plus `openssl rand -hex 32`. Also the UI password until you switch that off (below). |
+| `LITELLM_MASTER_KEY` | Admin key, `sk-` plus `openssl rand -hex 32`. Also the UI password until you switch that off (below). The deploy replaces it every Sunday 00:00 UTC ([rotation](../openbao/README.md#rotation)), so give every client its own virtual key instead of this one. |
 | `LITELLM_SALT_KEY` | `sk-` plus `openssl rand -hex 32`. Encrypts the tokens in the database: **keep a copy**, changing it makes them unreadable. |
-| `LITELLM_DB_PASSWORD` | The database password. |
+| `LITELLM_DB_PASSWORD` | The database password, only until the first rotation: after that OpenBao owns it and changes it weekly, and this copy can be deleted. |
 | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | Token of a **Viewer** service account in Grafana. |
 | `MCP_GRAFANA_SERVER_TOKEN` | Any random value (`openssl rand -hex 32`) the hub presents to `mcp-grafana`. |
 | `TS_AUTHKEY` | First join of the sidecar only ([tailnet setup](../../../docs/architecture/networking.md#tailscale-one-time-setup)). |

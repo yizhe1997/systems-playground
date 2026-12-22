@@ -22,7 +22,7 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set}
       # Encrypts the credentials stored in the database. Changing it later makes them unreadable.
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?LITELLM_SALT_KEY must be set}
-      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD must be set}@db:5432/litellm
+      DATABASE_URL: postgresql://litellm:${LITELLM_POSTGRES_PASSWORD:?LITELLM_POSTGRES_PASSWORD must be set}@db:5432/litellm
       # Servers, keys and settings live in the database, so they are managed in the UI or API, not in a file.
       STORE_MODEL_IN_DB: "True"
       # Use the bundled model price list instead of fetching it from GitHub at startup.
@@ -63,7 +63,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: litellm
-      POSTGRES_PASSWORD: ${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD must be set}
+      POSTGRES_PASSWORD: ${LITELLM_POSTGRES_PASSWORD:?LITELLM_POSTGRES_PASSWORD must be set}
       POSTGRES_DB: litellm
     volumes:
       - db_data:/var/lib/postgresql/data
@@ -72,8 +72,11 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    # openbao-databases: OpenBao changes this database's password on a schedule, so it has to reach
+    # it (see the Rotation section of self-host/infra/openbao/README.md).
     networks:
       - db
+      - openbao-databases
 
   # Grafana's official MCP server as a network service (streamable-http on 8000, endpoint /mcp), so the hub can offer
   # Grafana to any client without a Windows program. Read-only (--disable-write also removes the raw-SQL tools). Its
@@ -138,6 +141,8 @@ networks:
   # Only litellm and its database.
   db:
     internal: true
+  openbao-databases:
+    external: true
 
 volumes:
   db_data:

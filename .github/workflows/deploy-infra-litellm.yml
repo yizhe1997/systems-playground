@@ -7,7 +7,19 @@ on:
       - 'self-host/infra/litellm/**'
       - '!self-host/infra/litellm/**/*.md'
       - '.github/workflows/deploy-infra-litellm.yml'
+  # Rotation (self-host/infra/openbao/README.md#rotation): every week, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao change the Postgres password and LITELLM_MASTER_KEY,
+  # then restarts LiteLLM with them. With LITELLM_SALT_KEY set the master key encrypts nothing, so
+  # this is a plain swap (docs.litellm.ai/docs/proxy/master_key_rotations); virtual keys, dsh's
+  # included, keep working. LITELLM_SALT_KEY is never rotated: it encrypts the stored credentials.
+  schedule:
+    - cron: "0 0 * * 0" # Sunday 00:00 UTC, an hour after Portfolio
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (Postgres password, LITELLM_MASTER_KEY) before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +33,7 @@ jobs:
       # Optional: your tailnet's DNS name (e.g. tail1234.ts.net). The admin UI is served to your tailnet only, at
       # litellm.<TS_TAILNET> (ADR 005). Unset, it stays on the host loopback. TS_AUTHKEY comes from OpenBao.
       TS_TAILNET: ${{ vars.TS_TAILNET }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -28,12 +41,17 @@ jobs:
 
       - name: Deploy LiteLLM
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate-db litellm:litellm-db-1:litellm --rotate LITELLM_MASTER_KEY:sk-); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
           : "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set in OpenBao (secret/infra)}"
           : "${LITELLM_SALT_KEY:?LITELLM_SALT_KEY must be set in OpenBao (secret/infra)}"
-          : "${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD must be set in OpenBao (secret/infra)}"
+          # OpenBao supplies LITELLM_POSTGRES_PASSWORD once it manages the database; before the first
+          # rotation the secret/infra copy, LITELLM_DB_PASSWORD, is used.
+          export LITELLM_POSTGRES_PASSWORD="${LITELLM_POSTGRES_PASSWORD:-${LITELLM_DB_PASSWORD:-}}"
+          : "${LITELLM_POSTGRES_PASSWORD:?LITELLM_DB_PASSWORD must be set in OpenBao (secret/infra)}"
           : "${GRAFANA_SERVICE_ACCOUNT_TOKEN:?GRAFANA_SERVICE_ACCOUNT_TOKEN must be set in OpenBao (secret/infra)}"
           : "${MCP_GRAFANA_SERVER_TOKEN:?MCP_GRAFANA_SERVER_TOKEN must be set in OpenBao (secret/infra)}"
           TARGET="$INFRA_BASE_DIR/litellm"
@@ -58,6 +76,9 @@ jobs:
           echo "🔄 Restarting LiteLLM..."
           docker compose up -d --wait --wait-timeout 180
           docker compose ps
+          # The healthcheck only asks whether the process is up; readiness also needs the database.
+          curl -sf http://127.0.0.1:${LITELLM_PORT:-4010}/health/readiness | grep -q "\"db\":\"connected\"" \
+            || { echo "❌ LiteLLM cannot reach its database"; docker compose logs --tail 30 litellm; exit 1; }
           if [ -n "${TS_TAILNET:-}" ]; then
             echo "🔒 Tailnet only: https://litellm.$TS_TAILNET/ui (first deploy: the sidecar needs TS_AUTHKEY in OpenBao)."
           else
