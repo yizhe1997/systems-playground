@@ -28,6 +28,7 @@ services:
       - no-new-privileges:true
     networks:
       - openbao
+      - databases
 
   # Tailscale sidecar: device "openbao", serving the UI and API over HTTPS to tailnet devices only.
   # Same settings as ts-infisical. Its auth key is a GitHub secret because this stack cannot read
@@ -88,4 +89,9 @@ configs:
 
 networks:
   openbao:
+    driver: bridge
+  # Postgres containers whose passwords OpenBao rotates join this network (as external
+  # "openbao-databases" in their docker-compose.prod.yml), so OpenBao can reach them and nothing else can.
+  databases:
+    name: openbao-databases
     driver: bridge
