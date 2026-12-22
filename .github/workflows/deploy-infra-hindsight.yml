@@ -9,7 +9,18 @@ on:
       - '!self-host/infra/hindsight/**/*.md'
       - '!self-host/infra/hindsight/**/*.svg'
       - '.github/workflows/deploy-infra-hindsight.yml'
+  # Rotation (self-host/infra/openbao/README.md#rotation): every Saturday, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao change the Postgres password, then restarts
+  # Hindsight with it. HINDSIGHT_TENANT_API_KEY is not rotated: the memory plugins on the owner's
+  # machines hold it.
+  schedule:
+    - cron: "0 22 * * 6" # Saturday 22:00 UTC, an hour after Penpot
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (the Postgres password) before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +33,7 @@ jobs:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
       HOST: ${{ vars.HOST }}
       HINDSIGHT_SUBDOMAIN: ${{ vars.HINDSIGHT_SUBDOMAIN }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -29,7 +41,9 @@ jobs:
 
       - name: Deploy hindsight
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate-db hindsight:hindsight-db-1:hindsight); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
           : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
@@ -61,6 +75,13 @@ jobs:
           echo "🔄 Restarting hindsight..."
           # --remove-orphans: retires the old ui-route container, which carried the memory-ui tunnel labels.
           docker compose up -d --remove-orphans
+          # The API has no container healthcheck, so wait for /health to report the database
+          # connected: a wrong password fails the deploy here instead of going unnoticed.
+          for i in $(seq 1 36); do
+            curl -sf http://127.0.0.1:8888/health 2>/dev/null | grep -q "\"database\":\"connected\"" && break
+            [ "$i" = 36 ] && { echo "❌ hindsight not ready after 3 minutes"; docker compose logs --tail 30 hindsight; exit 1; }
+            sleep 5
+          done
           echo "✅ hindsight deployed."
           '
 

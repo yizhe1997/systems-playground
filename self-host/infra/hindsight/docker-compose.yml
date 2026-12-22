@@ -16,6 +16,11 @@ services:
       timeout: 3s
       retries: 20
     restart: unless-stopped
+    # OpenBao changes this database's password on a schedule, so it has to reach it (see the
+    # Rotation section of self-host/infra/openbao/README.md).
+    networks:
+      - default
+      - openbao-databases
 
   hindsight:
     # Pinned, and Renovate PRs for it are never auto-merged: this holds the memory store, and a surprise
@@ -163,6 +168,10 @@ services:
     mem_limit: 128m
     depends_on:
       - hindsight
+
+networks:
+  openbao-databases:
+    external: true
 
 volumes:
   postgres_data:

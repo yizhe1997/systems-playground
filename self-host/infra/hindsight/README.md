@@ -18,7 +18,7 @@ The language models are not in this stack: they run on a separate GPU machine on
 
 Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/infra/hindsight/**` changes on `main`, with secrets from OpenBao (`secret/infra`):
 
-- `HINDSIGHT_POSTGRES_PASSWORD`
+- `HINDSIGHT_POSTGRES_PASSWORD`, only until the first rotation: after that OpenBao owns it and changes it every Saturday 22:00 UTC, or on demand (Run workflow, tick *Rotate secrets*; [rotation](../openbao/README.md#rotation))
 - `HINDSIGHT_TENANT_API_KEY` — the bearer key clients send. Generate with `openssl rand -hex 32`.
 - `HINDSIGHT_LLM_API_KEY` — the key of the main LLM server.
 - `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the key of the consolidation LLM server.

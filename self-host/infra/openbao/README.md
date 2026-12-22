@@ -87,7 +87,7 @@ Never rotated: encryption keys that protect stored data (rotating them makes the
 
 The app's Postgres user has to be a superuser (the official image's `POSTGRES_USER` is), because only a superuser can create `openbao`.
 
-Set up so far: Tradecraft, n8n, Penpot.
+Set up so far: Tradecraft, n8n, Penpot, Hindsight.
 
 ## Moving off Infisical
 
