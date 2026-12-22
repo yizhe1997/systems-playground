@@ -6,7 +6,18 @@ on:
     paths:
       - 'self-host/infra/seaweedfs/**'
       - '.github/workflows/deploy-infra-seaweedfs.yml'
+  # Rotation (self-host/infra/openbao/README.md#rotation): every week, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao replace SEAWEEDFS_ADMIN_PASSWORD, then restarts
+  # SeaweedFS with it (a few seconds without S3). The S3 keys are not rotated here: Portfolio's
+  # emailed resume links are presigned with them for 24 hours, and a new key would break them.
+  schedule:
+    - cron: "0 3 * * 0" # Sunday 03:00 UTC, an hour after the Registry
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (SEAWEEDFS_ADMIN_PASSWORD) before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +33,7 @@ jobs:
       SEAWEEDFS_BUCKETS: ${{ vars.SEAWEEDFS_BUCKETS }}
       S3_ADMIN_PUBLIC: ${{ vars.S3_ADMIN_PUBLIC }}
       S3_ADMIN_SUBDOMAIN: ${{ vars.S3_ADMIN_SUBDOMAIN }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -29,7 +41,9 @@ jobs:
 
       - name: Deploy seaweedfs
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate SEAWEEDFS_ADMIN_PASSWORD); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
           : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
@@ -67,6 +81,19 @@ jobs:
           docker compose pull
           echo "🔄 Restarting seaweedfs..."
           docker compose up -d --remove-orphans
+          # Wait for the admin UI, then sign in with the OpenBao password the way a browser does (the
+          # form wants its CSRF token); the password goes to curl on stdin. Success redirects to /admin.
+          for i in $(seq 1 36); do
+            curl -sf -o /dev/null http://127.0.0.1:23646/login && break
+            [ "$i" = 36 ] && { echo "❌ seaweedfs admin UI not up after 3 minutes"; docker compose logs --tail 30 seaweedfs; exit 1; }
+            sleep 5
+          done
+          JAR=$(mktemp)
+          CSRF=$(curl -s -c "$JAR" http://127.0.0.1:23646/login | sed -n "s/.*name=\"csrf_token\" value=\"\([^\"]*\)\".*/\1/p" | head -1)
+          WHERE=$(printf "%s" "$SEAWEEDFS_ADMIN_PASSWORD" | curl -s -o /dev/null -b "$JAR" -w "%{redirect_url}" \
+            --data-urlencode username=admin --data-urlencode password@- --data-urlencode "csrf_token=$CSRF" http://127.0.0.1:23646/login)
+          rm -f "$JAR"
+          case "$WHERE" in */admin) ;; *) echo "❌ seaweedfs refused the admin password from OpenBao"; exit 1 ;; esac
           echo "✅ seaweedfs deployed."
           '
 
