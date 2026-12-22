@@ -9,64 +9,33 @@ on:
       - '.github/workflows/deploy-infra-litellm.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token, used to log in to OpenBao as role "deploy"
+
 jobs:
   deploy:
     runs-on: self-hosted
     env:
       INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
       # Optional: your tailnet's DNS name (e.g. tail1234.ts.net). The admin UI is served to your tailnet only, at
-      # litellm.<TS_TAILNET> (ADR 005). Unset, it stays on the host loopback. TS_AUTHKEY comes from Infisical.
+      # litellm.<TS_TAILNET> (ADR 005). Unset, it stays on the host loopback. TS_AUTHKEY comes from OpenBao.
       TS_TAILNET: ${{ vars.TS_TAILNET }}
-      INFISICAL_CLIENT_ID: ${{ vars.INFISICAL_CLIENT_ID }}
-      INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-      INFISICAL_PROJECT_ID: ${{ vars.INFISICAL_PROJECT_ID }}
-      INFISICAL_DOMAIN: ${{ vars.INFISICAL_SITE_URL || 'http://localhost:8090' }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Install Infisical CLI
-        run: |
-          # Set repo variable INFISICAL_CLI_VERSION (e.g. 0.45.21) to pin; unset = latest release.
-          LATEST_TAG="${{ vars.INFISICAL_CLI_VERSION }}"
-          if [ -z "$LATEST_TAG" ]; then
-            LATEST_TAG=$(curl -sL -o /dev/null -w '%{url_effective}' https://github.com/Infisical/cli/releases/latest | sed 's#.*/tag/##')
-          fi
-          LATEST_TAG="v${LATEST_TAG#v}"
-          VERSION="${LATEST_TAG#v}"
-          curl -sL "https://github.com/Infisical/cli/releases/download/${LATEST_TAG}/cli_${VERSION}_linux_amd64.tar.gz" -o infisical-cli.tar.gz
-          mkdir -p "$HOME/.local/bin"
-          tar -xzf infisical-cli.tar.gz -C "$HOME/.local/bin" infisical
-          chmod +x "$HOME/.local/bin/infisical"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          rm infisical-cli.tar.gz
-
-      - name: Authenticate to Infisical
-        id: infisical-auth
-        run: |
-          : "${INFISICAL_CLIENT_ID:?INFISICAL_CLIENT_ID repository variable must be set}"
-          : "${INFISICAL_CLIENT_SECRET:?INFISICAL_CLIENT_SECRET repository secret must be set}"
-          : "${INFISICAL_PROJECT_ID:?INFISICAL_PROJECT_ID repository variable must be set}"
-          TOKEN=$(infisical login --domain="$INFISICAL_DOMAIN" --method=universal-auth \
-            --client-id="$INFISICAL_CLIENT_ID" --client-secret="$INFISICAL_CLIENT_SECRET" \
-            --plain --silent)
-          echo "::add-mask::$TOKEN"
-          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
-
       - name: Deploy LiteLLM
-        env:
-          INFISICAL_TOKEN: ${{ steps.infisical-auth.outputs.token }}
         run: |
-          infisical run --domain="$INFISICAL_DOMAIN" --token="$INFISICAL_TOKEN" \
-            --projectId="$INFISICAL_PROJECT_ID" --env=prod -- bash -c '
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
-          : "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set in Infisical (prod)}"
-          : "${LITELLM_SALT_KEY:?LITELLM_SALT_KEY must be set in Infisical (prod)}"
-          : "${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD must be set in Infisical (prod)}"
-          : "${GRAFANA_SERVICE_ACCOUNT_TOKEN:?GRAFANA_SERVICE_ACCOUNT_TOKEN must be set in Infisical (prod)}"
-          : "${MCP_GRAFANA_SERVER_TOKEN:?MCP_GRAFANA_SERVER_TOKEN must be set in Infisical (prod)}"
+          : "${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set in OpenBao (secret/infra)}"
+          : "${LITELLM_SALT_KEY:?LITELLM_SALT_KEY must be set in OpenBao (secret/infra)}"
+          : "${LITELLM_DB_PASSWORD:?LITELLM_DB_PASSWORD must be set in OpenBao (secret/infra)}"
+          : "${GRAFANA_SERVICE_ACCOUNT_TOKEN:?GRAFANA_SERVICE_ACCOUNT_TOKEN must be set in OpenBao (secret/infra)}"
+          : "${MCP_GRAFANA_SERVER_TOKEN:?MCP_GRAFANA_SERVER_TOKEN must be set in OpenBao (secret/infra)}"
           TARGET="$INFRA_BASE_DIR/litellm"
           mkdir -p "$TARGET"
 
@@ -90,7 +59,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 180
           docker compose ps
           if [ -n "${TS_TAILNET:-}" ]; then
-            echo "🔒 Tailnet only: https://litellm.$TS_TAILNET/ui (first deploy: the sidecar needs TS_AUTHKEY in Infisical)."
+            echo "🔒 Tailnet only: https://litellm.$TS_TAILNET/ui (first deploy: the sidecar needs TS_AUTHKEY in OpenBao)."
           else
             echo "🔒 Loopback only (TS_TAILNET is not set): http://localhost:4010/ui on the host."
           fi
