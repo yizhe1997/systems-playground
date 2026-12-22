@@ -96,7 +96,7 @@ Set up so far: Tradecraft, n8n, Penpot, Hindsight, Portfolio (app secrets only, 
 | Stand up OpenBao | Done |
 | Copy every secret across and check it matches | Done, 2026-12-22 (48 secrets) |
 | Switch every deploy over | Done, 2026-12-22: all 17 workflows ran once from OpenBao and passed |
-| Prove rotation works (app secrets and Postgres passwords) | Tradecraft: first live rotation passed 2026-12-22. Other stacks next, one at a time |
+| Prove rotation works (app secrets and Postgres passwords) | Done 2026-12-22: every stack in the Set up so far list passed a live rotation. Left alone on purpose: MCP_GRAFANA_SERVER_TOKEN (LiteLLM keeps its own copy), PENPOT_SECRET_KEY (encrypts Penpot access tokens), the SeaweedFS S3 keys (sign 24-hour resume links), HINDSIGHT_TENANT_API_KEY, LITELLM_SALT_KEY, and keys other services issue |
 | Retire Infisical | After rotation is proven |
 
 Infisical still runs, but nothing reads from it any more. **Change secrets in OpenBao only.** New workflows from the [template](../_template/deploy-workflow.yml.template) already use [`bao-run.py`](bao-run.py).
