@@ -6,7 +6,18 @@ on:
     paths:
       - 'self-host/infra/penpot/**'
       - '.github/workflows/deploy-infra-penpot.yml'
+  # Rotation (self-host/infra/openbao/README.md#rotation): every Saturday, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao change the Postgres password, then restarts Penpot
+  # with it. PENPOT_SECRET_KEY is deliberately not rotated: Penpot encrypts every access token with a
+  # key derived from it, so each rotation would break the MCP token and sign everyone out.
+  schedule:
+    - cron: "0 21 * * 6" # Saturday 21:00 UTC, an hour after n8n
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (the Postgres password) before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,6 +32,7 @@ jobs:
       TS_TAILNET: ${{ vars.TS_TAILNET }}
       PENPOT_PUBLIC: ${{ vars.PENPOT_PUBLIC }}
       PENPOT_SUBDOMAIN: ${{ vars.PENPOT_SUBDOMAIN }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -28,7 +40,9 @@ jobs:
 
       - name: Deploy Penpot
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate-db penpot:penpot-penpot-postgres-1:penpot); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
           : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
@@ -72,6 +86,13 @@ jobs:
           echo "🔄 Restarting penpot..."
           docker compose pull
           docker compose up -d
+          # The backend has no container healthcheck, so wait for its /readyz, which queries the
+          # database: a wrong password fails the deploy here instead of going unnoticed.
+          for i in $(seq 1 36); do
+            docker exec penpot-penpot-backend-1 curl -sf -o /dev/null http://localhost:6060/readyz && break
+            [ "$i" = 36 ] && { echo "❌ penpot backend not ready after 3 minutes"; docker compose logs --tail 30 penpot-backend; exit 1; }
+            sleep 5
+          done
           echo "✅ penpot deployed at $PUBLIC_URI"
           '
 

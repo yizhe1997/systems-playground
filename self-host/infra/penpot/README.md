@@ -19,3 +19,5 @@ Full stack (`docker-compose.yml`, adapted from Penpot's official compose file, f
 ## Deploy
 
 Deployed automatically by `.github/workflows/deploy-infra-penpot.yml` whenever `self-host/infra/penpot/**` changes on `main`. Also started on host boot: `self-host/infra/scripts/wsl-startup.sh` auto-discovers any `self-host/infra/*/docker-compose.yml`, so no separate registration step is needed there.
+
+**Rotation.** The same workflow rotates the Postgres password every Saturday 21:00 UTC, and on demand (Run workflow, tick *Rotate secrets*); OpenBao owns it after the first run, so `PENPOT_POSTGRES_PASSWORD` in `secret/infra` is only used before that ([rotation](../openbao/README.md#rotation)). `PENPOT_SECRET_KEY` is never rotated: Penpot encrypts every access token (the MCP one too) with a key derived from it.
