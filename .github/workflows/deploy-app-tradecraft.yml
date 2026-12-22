@@ -8,12 +8,23 @@ name: Deploy App - Tradecraft
 # trigger here: the compose files and this app's code are all under self-host/apps/tradecraft/, which already starts the
 # chain, and a direct push trigger would deploy in parallel with the tests and before the images exist (it did, on the
 # first merge). To redeploy by hand: Actions, this workflow, Run workflow.
+#
+# Rotation (ADR 007): every Sunday, and by hand with "Rotate secrets" ticked, the deploy first gives the
+# Postgres password and the two app secrets new values in OpenBao, then restarts the app with them. The
+# NEXTAUTH_SECRET change signs the owner out; signing in again is all it takes.
 on:
   workflow_run:
     workflows: ["Build and Push Tradecraft"]
     types:
       - completed
+  schedule:
+    - cron: "0 19 * * 6" # Saturday 19:00 UTC
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (Postgres password, NEXTAUTH_SECRET, SERVICE_TOKEN_SECRET) before deploying
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-tradecraft
@@ -33,6 +44,7 @@ jobs:
       HOST: ${{ vars.HOST }}
       TRADECRAFT_SUBDOMAIN: ${{ vars.TRADECRAFT_SUBDOMAIN }}
       S3_SUBDOMAIN: ${{ vars.S3_SUBDOMAIN }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -40,7 +52,11 @@ jobs:
 
       - name: Deploy
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then
+            ROTATE_ARGS=(--rotate-db tradecraft:tradecraft-postgres-1:tradecraft --rotate TRADECRAFT_NEXTAUTH_SECRET --rotate TRADECRAFT_SERVICE_TOKEN_SECRET)
+          fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${APP_BASE_DIR:?APP_BASE_DIR repository variable must be set}"
           : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"

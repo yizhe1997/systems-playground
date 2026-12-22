@@ -10,6 +10,13 @@
 # carries /mcp for agents (frontend/next.config.ts).
 
 services:
+  postgres:
+    # OpenBao changes this database's password on a schedule (self-host/infra/openbao/setup.sh), so it has to
+    # reach it. The network belongs to the OpenBao stack, which starts first.
+    networks:
+      - default
+      - openbao-databases
+
   backend:
     image: ${REGISTRY_HOST:-localhost:5000}/tradecraft-backend:latest
     environment:
@@ -27,3 +34,7 @@ services:
       # Picked up by self-host/infra/scripts/cloudflared-sync.sh: the hostname and the DNS record are made for it.
       - cloudflare.tunnel.hostname=${TRADECRAFT_SUBDOMAIN:-tradecraft}.${HOST:?HOST must be set}
       - cloudflare.tunnel.port=18090
+
+networks:
+  openbao-databases:
+    external: true
