@@ -7,7 +7,7 @@
 #   --restart  restart dsh after a change so it loads the entry
 # A key made with no server names is granted no server of its own: it can use only servers flagged "available to all
 # keys" in the hub. Name servers here to grant them to this key explicitly.
-# It only manages dsh's MCP file while that holds nothing or just the hub entry; anything else is left alone.
+# dsh keeps all its settings in that one file; this replaces only the "- id: mcp-hub" entry and keeps the others as they are.
 # Exit status: 0 linked or already linked, 1 could not link (the deploy treats that as a warning, not a failure).
 set -eu
 
@@ -31,14 +31,13 @@ warn() { echo "⚠️  $1"; exit 1; }
 
 CUR=$(docker exec "$DSH" sh -c "cat $PATCH" 2>/dev/null) || warn "dsh has no MCP config file yet (is $DSH running, and has it started once?). Run again after it has."
 
-# Ours to manage only if empty (the shipped [] with comments) or exactly the hub entry.
-BODY=$(printf '%s\n' "$CUR" | grep -v -E '^[[:space:]]*(#|$)' | tr -d '[:space:]' || true)
-ENTRIES=$(printf '%s\n' "$CUR" | grep -c -E '^- id:' || true)
-if [ "$BODY" != '[]' ] && { [ "$ENTRIES" != 1 ] || ! printf '%s\n' "$CUR" | grep -q -E '^- id: mcp-hub'; }; then
-  warn "dsh's MCP config holds entries this script does not manage; add the hub entry by hand or empty the file."
-fi
+# The other entries, kept as they are: everything but the hub entry (from "- id: mcp-hub" to the next top-level
+# "- "). The file dsh ships is just [] with comments, which counts as no entries.
+REST=$(printf '%s\n' "$CUR" | awk '/^- /{hub=($0 ~ /^- id: mcp-hub[[:space:]]*$/)} !hub')
+if [ "$(printf '%s\n' "$REST" | grep -v -E '^[[:space:]]*(#|$)' | tr -d '[:space:]')" = '[]' ]; then REST=""; fi
 
-OLD=$(printf '%s\n' "$CUR" | sed -n "s/.*x-litellm-api-key: 'Bearer \(.*\)'.*/\1/p" | head -1)
+OLD=$(printf '%s\n' "$CUR" | awk '/^- /{hub=($0 ~ /^- id: mcp-hub[[:space:]]*$/)} hub' \
+  | sed -n "s/.*x-litellm-api-key: [\"']Bearer \([^\"']*\)[\"'].*/\1/p" | head -1)
 works() {
   [ -n "$1" ] && [ "$(curl -s -m 10 -o /dev/null -w '%{http_code}' -X POST "$API/mcp/" \
     -H "x-litellm-api-key: Bearer $1" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
@@ -70,6 +69,7 @@ docker exec -i "$DSH" sh -c "cat > $PATCH" <<YAML || warn "could not write dsh's
     url: http://litellm:4000/mcp/
     headers:
       x-litellm-api-key: 'Bearer $KEY'
+$REST
 YAML
 
 [ -z "$OLD" ] || curl -s -m 10 -o /dev/null -X POST "$API/key/delete" \
