@@ -90,8 +90,10 @@ configs:
 networks:
   openbao:
     driver: bridge
-  # Postgres containers whose passwords OpenBao rotates join this network (as external
-  # "openbao-databases" in their docker-compose.prod.yml), so OpenBao can reach them and nothing else can.
+  # Postgres containers whose passwords OpenBao rotates join this network, so OpenBao can reach them
+  # and nothing else can. External everywhere, OpenBao included: a network owned by one stack is
+  # deleted by that stack's `docker compose down` (wsl-shutdown.sh), and a container attached to a
+  # deleted network can't start again. The OpenBao deploy and wsl-startup.sh create it if missing.
   databases:
     name: openbao-databases
-    driver: bridge
+    external: true

@@ -54,6 +54,11 @@ if [ ${#APPS[@]} -eq 0 ]; then
   exit 1
 fi
 
+# openbao-databases joins OpenBao to the Postgres containers whose passwords it rotates. No stack owns
+# it (each `docker compose down` would delete it otherwise), so make sure it exists before any stack
+# starts. Docker keeps it across reboots; this covers a new host.
+docker network inspect openbao-databases >/dev/null 2>&1 || docker network create openbao-databases >/dev/null
+
 # infisical is a dependency of every other service (they fetch secrets from it), so it must be
 # started — and actually ready, not just "container created" — before anything else. This is not
 # guaranteed by directory ordering alone, so it's special-cased here rather than relied on

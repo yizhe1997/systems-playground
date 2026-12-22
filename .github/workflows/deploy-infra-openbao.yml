@@ -39,6 +39,8 @@ jobs:
 
           cd "$TARGET"
           docker compose pull
+          # shared with the app stacks, so no stack owns it (see the comment in docker-compose.yml)
+          docker network inspect openbao-databases >/dev/null 2>&1 || docker network create openbao-databases
           docker compose up -d --wait --wait-timeout 120
           # Exits 2 while uninitialized (shows as sealed), which is expected before the first init.
           { docker exec openbao bao status -address=http://127.0.0.1:8200 || true; } | grep -E 'Initialized|Sealed'
