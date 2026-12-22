@@ -131,6 +131,11 @@ services:
       # stack used HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL=hindsight-ai/hs-embed-1 and
       # HINDSIGHT_API_RERANKER_LOCAL_MODEL=hindsight-ai/hs-rerank-1 on a fresh database.
     restart: unless-stopped
+    # default: the database and the memory-ui sidecar. litellm-clients: the model calls go through the
+    # LiteLLM hub at http://litellm:4000 with Hindsight's own virtual key.
+    networks:
+      - default
+      - litellm-clients
     labels:
       # Picked up automatically by self-host/infra/scripts/cloudflared-sync.sh. Nothing is published
       # until HOST is set. Port 8888 serves both the REST API and the MCP endpoint (/mcp/...).
@@ -171,6 +176,10 @@ services:
 
 networks:
   openbao-databases:
+    external: true
+  # The LiteLLM stack (self-host/infra/litellm) owns this network. Deploy that stack first: this one
+  # fails to start without it.
+  litellm-clients:
     external: true
 
 volumes:

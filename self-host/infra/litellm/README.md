@@ -52,6 +52,18 @@ python3 ~/infra/openbao/bao-run.py -- sh -c 'curl -s -X POST http://127.0.0.1:40
 
 Check your own account can sign in (private window) first. To undo, send the same request with `false`. Checked on a throwaway stack: the shared login stopped working at once and stayed off after a restart, and the master key still worked as an API key. A fresh database loses the setting, so repeat it after a rebuild.
 
+## Models
+
+Models live in the database (`STORE_MODEL_IN_DB`), added in the UI (*Models → Add Model*) or with `POST /model/new`, so they are not in this repo. Clients call them by name on `/v1/chat/completions` (OpenAI format) or `/v1/messages` (Anthropic format).
+
+| Name | Upstream | Notes |
+|---|---|---|
+| `qwen4-35b-a3b` | `openai/qwen4-35b-a3b` at `http://<gpu-box>:8001/v1`, the GPU box's llama-server ([Hindsight build 02](../hindsight/hindsight-server-build-02.md)) | 2 slots of 32k context, shared with Hindsight: an agent request takes one of Hindsight's two. Too small for harnesses that need 64k (Hermes). The upstream key is the GPU box's `qwen.key`, entered in the UI and stored encrypted in the database; OpenBao keeps the other copy. Changing it on the GPU box means updating it here too. |
+
+Checked on 2026-12-22, through the hub:
+- `chat_template_kwargs` reaches llama-server unchanged, whether sent at the top level or inside `extra_body`. That's the field Hindsight uses for `reasoning_effort` and `enable_thinking`. Seen with a temporary capture upstream; with `enable_thinking: false` the reply had no reasoning.
+- A tool call round trip works: the model called the tool with the right arguments, then answered from its result.
+
 ## MCP tools
 
 **Add a tool server** (UI: *MCP Servers → Add New MCP Server*, or the API). Put the token in the server's bearer-token/credentials field, not in *static headers*: the admin API returns static header values in plain text.
