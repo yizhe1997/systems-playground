@@ -12,6 +12,8 @@ on:
   # then restarts LiteLLM with them. With LITELLM_SALT_KEY set the master key encrypts nothing, so
   # this is a plain swap (docs.litellm.ai/docs/proxy/master_key_rotations); virtual keys, dsh's
   # included, keep working. LITELLM_SALT_KEY is never rotated: it encrypts the stored credentials.
+  # MCP_GRAFANA_SERVER_TOKEN is not rotated either: LiteLLM keeps its own copy in its database (the
+  # grafana_personal server's bearer token), so changing only the OpenBao copy would cut Grafana off.
   schedule:
     - cron: "0 0 * * 0" # Sunday 00:00 UTC, an hour after Portfolio
   workflow_dispatch:

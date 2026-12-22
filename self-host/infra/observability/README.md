@@ -22,7 +22,7 @@ Seven services. Loki/Prometheus/cAdvisor/node-exporter/Grafana are all on this p
 
 Grafana ships with both datasources pre-wired (provisioned from `grafana/provisioning/`), but no dashboards — importing them is a two-minute manual step, same category as `cloudflared tunnel login` elsewhere in this repo (genuinely one-time, not worth scripting):
 
-1. Log into Grafana (`http://localhost:3030` on the host, or `https://grafana.<tailnet>.ts.net` from your other devices through the `ts-grafana` sidecar, [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md); also `https://grafana.<HOST>` if the repo variable `GRAFANA_PUBLIC=true`), `admin` / the password from `GRAFANA_ADMIN_PASSWORD`.
+1. Log into Grafana (`http://localhost:3030` on the host, or `https://grafana.<tailnet>.ts.net` from your other devices through the `ts-grafana` sidecar, [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md); also `https://grafana.<HOST>` if the repo variable `GRAFANA_PUBLIC=true`), `admin` / the current `GRAFANA_ADMIN_PASSWORD` in OpenBao. It changes every Sunday 01:00 UTC ([rotation](../openbao/README.md#rotation)), and every deploy sets Grafana's admin password back to the OpenBao value, so a password changed in Grafana's UI does not last.
 2. **Dashboards → New → Import**, enter dashboard ID `1860` (Node Exporter Full) — covers host-level CPU/memory/disk/network.
 3. Repeat with dashboard ID `14282` (cAdvisor / Docker Container & Host Metrics) — covers per-container resource usage.
 4. For logs: **Explore** → select the **Loki** datasource → query `{container=~".+"}` to confirm logs are flowing, then build/save a dashboard panel as needed.

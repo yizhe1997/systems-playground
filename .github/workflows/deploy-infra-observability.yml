@@ -6,7 +6,18 @@ on:
     paths:
       - 'self-host/infra/observability/**'
       - '.github/workflows/deploy-infra-observability.yml'
+  # Rotation (self-host/infra/openbao/README.md#rotation): every week, and by hand with "Rotate
+  # secrets" ticked, the deploy first has OpenBao replace GRAFANA_ADMIN_PASSWORD. Grafana reads that
+  # variable only when it first creates its database, so every deploy sets the admin password to the
+  # OpenBao value with Grafana's own reset command; sign in as admin with the current value from OpenBao.
+  schedule:
+    - cron: "0 1 * * 0" # Sunday 01:00 UTC, an hour after LiteLLM
   workflow_dispatch:
+    inputs:
+      rotate:
+        description: Rotate secrets (GRAFANA_ADMIN_PASSWORD) before deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +31,7 @@ jobs:
       HOST: ${{ vars.HOST }}
       GRAFANA_PUBLIC: ${{ vars.GRAFANA_PUBLIC }}
       GRAFANA_SUBDOMAIN: ${{ vars.GRAFANA_SUBDOMAIN }}
+      ROTATE: ${{ github.event_name == 'schedule' || inputs.rotate == true }}
 
     steps:
       - name: Check out repository
@@ -27,7 +39,9 @@ jobs:
 
       - name: Deploy observability
         run: |
-          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          ROTATE_ARGS=()
+          if [ "$ROTATE" = "true" ]; then ROTATE_ARGS=(--rotate GRAFANA_ADMIN_PASSWORD); fi
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" "${ROTATE_ARGS[@]}" -- bash -c '
           set -e
           : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
           : "${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in OpenBao (secret/infra)}"
@@ -81,6 +95,18 @@ jobs:
             fi
           done
           rm -rf "$PREV"
+
+          # Make the admin password match OpenBao, then prove it: the password goes over stdin and a
+          # curl config on stdin, never on a command line.
+          for i in $(seq 1 36); do
+            curl -sf -o /dev/null http://127.0.0.1:3030/api/health && break
+            [ "$i" = 36 ] && { echo "❌ grafana not up after 3 minutes"; docker compose logs --tail 30 grafana; exit 1; }
+            sleep 5
+          done
+          printf "%s" "$GRAFANA_ADMIN_PASSWORD" | docker exec -i observability-grafana \
+            grafana cli --homepath /usr/share/grafana admin reset-admin-password --password-from-stdin >/dev/null
+          printf "user = \"admin:%s\"\n" "$GRAFANA_ADMIN_PASSWORD" | curl -sf -o /dev/null -K - http://127.0.0.1:3030/api/user \
+            || { echo "❌ grafana refused the admin password from OpenBao"; exit 1; }
           echo "✅ observability deployed."
           '
 
