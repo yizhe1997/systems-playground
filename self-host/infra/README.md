@@ -5,6 +5,7 @@ Shared services. Each folder is one Compose stack with its own deploy workflow. 
 | Folder | What it is |
 |---|---|
 | [`infisical/`](infisical/README.md) | Secrets manager. Every deploy reads its secrets from here. |
+| [`openbao/`](openbao/README.md) | Secrets manager replacing Infisical (migration in progress) |
 | [`registry/`](registry/README.md) | Docker registry for the images CI builds |
 | [`seaweedfs/`](seaweedfs/README.md) | Shared S3 object store |
 | [`observability/`](observability/README.md) | Grafana, Loki, Promtail, Prometheus, Tempo, cAdvisor, node-exporter |

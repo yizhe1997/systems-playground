@@ -1,0 +1,47 @@
+name: Deploy Infra - OpenBao
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'self-host/infra/openbao/**'
+      - '!self-host/infra/openbao/**.md'
+      - '.github/workflows/deploy-infra-openbao.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    env:
+      INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
+      # OpenBao's own bootstrap secrets are GitHub secrets, like Infisical's: it cannot read them
+      # from itself. See self-host/infra/openbao/README.md.
+      OPENBAO_UNSEAL_KEY: ${{ secrets.OPENBAO_UNSEAL_KEY }}
+      TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Deploy openbao
+        run: |
+          : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
+          : "${OPENBAO_UNSEAL_KEY:?OPENBAO_UNSEAL_KEY repository secret must be set}"
+          # The seal needs exactly 32 bytes. Catch a bad paste here, not as a sealed server.
+          LEN=$(printf '%s' "$OPENBAO_UNSEAL_KEY" | base64 -d 2>/dev/null | wc -c)
+          [ "$LEN" -eq 32 ] || { echo "OPENBAO_UNSEAL_KEY must be base64 of 32 bytes (got $LEN)"; exit 1; }
+
+          TARGET="$INFRA_BASE_DIR/openbao"
+          mkdir -p "$TARGET"
+          cp self-host/infra/openbao/docker-compose.yml self-host/infra/openbao/setup.sh "$TARGET/"
+          umask 077
+          printf 'BAO_UNSEAL_KEY=%s\n' "$OPENBAO_UNSEAL_KEY" > "$TARGET/.env"
+
+          cd "$TARGET"
+          docker compose pull
+          docker compose up -d --wait --wait-timeout 120
+          # Exits 2 while uninitialized (shows as sealed), which is expected before the first init.
+          { docker exec openbao bao status -address=http://127.0.0.1:8200 || true; } | grep -E 'Initialized|Sealed'
+
+      - name: Prune old images
+        run: docker image prune -f

@@ -36,6 +36,7 @@ There are two doors. A service uses one or the other, and that choice sits in it
 | dsh | [`infra/dsh`](../../self-host/infra/dsh/) | An isolated AI agent harness | Tailnet: `dsh` |
 | LiteLLM | [`infra/litellm`](../../self-host/infra/litellm/) | The MCP hub that holds tool tokens; each client gets a scoped key | Tailnet: `litellm` |
 | Infisical | [`infra/infisical`](../../self-host/infra/infisical/) | Secrets manager. Deploys read every secret from it | Tailnet: `infisical` |
+| OpenBao | [`infra/openbao`](../../self-host/infra/openbao/) | Secrets manager replacing Infisical; migration in progress, nothing reads from it yet | Tailnet: `openbao` |
 | Observability | [`infra/observability`](../../self-host/infra/observability/) | Logs (Loki, Promtail), metrics (Prometheus, cAdvisor, node-exporter), traces (Tempo), Grafana | Tailnet: `grafana` |
 | Penpot | [`infra/penpot`](../../self-host/infra/penpot/) | Design tool (open-source Figma alternative) | Tailnet: `penpot` |
 | n8n | [`infra/n8n`](../../self-host/infra/n8n/) | Workflow automation | Tailnet: `n8n` |

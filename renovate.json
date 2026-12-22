@@ -140,6 +140,7 @@
         "ghcr.io/vectorize-io/hindsight",
         "chrislusf/seaweedfs",
         "infisical/infisical",
+        "openbao/openbao",
         "ghcr.io/berriai/litellm",
         "postgres",
         "pgvector/pgvector"

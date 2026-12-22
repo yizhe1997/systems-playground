@@ -1,0 +1,91 @@
+services:
+  openbao:
+    container_name: openbao
+    image: openbao/openbao:2.7.4
+    restart: unless-stopped
+    command: server -config=/openbao/config/config.hcl
+    # BAO_UNSEAL_KEY: the static seal key (base64, 32 bytes), written to .env by the deploy
+    # workflow from the GitHub secret OPENBAO_UNSEAL_KEY. It unseals OpenBao on every start, so a
+    # reboot or redeploy needs no one at the keyboard. Lose it and the data is gone, backups too.
+    env_file: .env
+    ports:
+      # Loopback only: the runner's deploy jobs reach it here; people use the tailnet address.
+      - "127.0.0.1:8200:8200"
+    configs:
+      - source: openbao-config
+        target: /openbao/config/config.hcl
+    volumes:
+      - data:/openbao/file
+    healthcheck:
+      # uninitcode=200 so the very first deploy passes before anyone has run `bao operator init`.
+      # Sealed still answers 503, which is the failure worth catching.
+      test: ["CMD-SHELL", "wget -qO /dev/null 'http://127.0.0.1:8200/v1/sys/health?uninitcode=200'"]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - openbao
+
+  # Tailscale sidecar: device "openbao", serving the UI and API over HTTPS to tailnet devices only.
+  # Same settings as ts-infisical. Its auth key is a GitHub secret because this stack cannot read
+  # secrets from itself.
+  ts-openbao:
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: openbao
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ts_openbao_state:/var/lib/tailscale
+    configs:
+      - source: serve-openbao
+        target: /config/serve.json
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    depends_on:
+      - openbao
+    networks:
+      - openbao
+
+volumes:
+  data:
+  ts_openbao_state:
+
+configs:
+  openbao-config:
+    content: |
+      ui = true
+      disable_mlock = true
+      api_addr = "http://openbao:8200"
+      cluster_addr = "https://openbao:8201"
+      storage "raft" {
+        path    = "/openbao/file"
+        node_id = "openbao-1"
+      }
+      listener "tcp" {
+        address     = "0.0.0.0:8200"
+        tls_disable = true
+      }
+      seal "static" {
+        current_key_id = "1"
+        current_key    = "env://BAO_UNSEAL_KEY"
+      }
+  serve-openbao:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://openbao:8200"}}}}}
+
+networks:
+  openbao:
+    driver: bridge

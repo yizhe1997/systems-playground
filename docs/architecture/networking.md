@@ -106,6 +106,7 @@ Every port a compose file publishes on the host. Check it before you pick a port
 | 8082 | observability: cAdvisor | |
 | 8085 / 8086 | portfolio backend / frontend (dev) | |
 | 8090 | infisical | Tailscale `infisical` only |
+| 8200 | openbao | loopback; Tailscale `openbao` |
 | 8333 | seaweedfs S3 API | loopback, tunnel |
 | 8888 | hindsight API + MCP | loopback, tunnel |
 | 9001 | penpot | Tailscale `penpot`; tunnel only if `PENPOT_PUBLIC=true`; `PENPOT_PORT` |
