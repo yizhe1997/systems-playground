@@ -13,7 +13,8 @@ REPO="${REPO:-yizhe1997/systems-playground}"
 
 read -rsp "OpenBao root token: " BAO_TOKEN; echo
 export BAO_TOKEN
-bao() { docker exec -i -e BAO_TOKEN -e BAO_ADDR=http://127.0.0.1:8200 openbao bao "$@"; }
+BAO_CONTAINER="${BAO_CONTAINER:-openbao}"
+bao() { docker exec -i -e BAO_TOKEN -e BAO_ADDR=http://127.0.0.1:8200 "$BAO_CONTAINER" bao "$@"; }
 
 bao secrets list -format=json | grep -q '"secret/"' || bao secrets enable -path=secret kv-v2
 bao auth list -format=json | grep -q '"jwt/"' || bao auth enable jwt
@@ -38,6 +39,29 @@ bao write auth/jwt/role/deploy - <<JSON
   "token_policies": ["deploy"],
   "token_ttl": "15m",
   "token_max_ttl": "30m"
+}
+JSON
+
+# One-off: lets the "Migrate Secrets to OpenBao" workflow, and only that workflow on main, write
+# secret/infra. The workflow deletes this role as its last step; re-running setup.sh re-creates it.
+# Remove this block once Infisical is retired.
+bao policy write migrate - <<'HCL'
+path "secret/data/infra"      { capabilities = ["create", "update", "read"] }
+path "auth/jwt/role/migrate"  { capabilities = ["delete"] }
+HCL
+bao write auth/jwt/role/migrate - <<JSON
+{
+  "role_type": "jwt",
+  "user_claim": "repository",
+  "bound_audiences": ["openbao"],
+  "bound_claims": {
+    "repository": "$REPO",
+    "ref": "refs/heads/main",
+    "workflow_ref": "$REPO/.github/workflows/migrate-secrets-to-openbao.yml@refs/heads/main"
+  },
+  "token_policies": ["migrate"],
+  "token_ttl": "10m",
+  "token_max_ttl": "10m"
 }
 JSON
 
