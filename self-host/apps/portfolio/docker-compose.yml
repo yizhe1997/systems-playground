@@ -14,7 +14,7 @@ services:
       # host-published OTLP port rather than a shared Docker network - see
       # self-host/infra/observability/docker-compose.yml's tempo service comment.
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4317
-      # These read directly from the invoking process's environment (which `infisical run`
+      # These read directly from the invoking process's environment (which `bao-run.py`
       # populates) via compose interpolation — no backend/.env file needed or written anymore.
       - ADMIN_API_KEY=${ADMIN_API_KEY}
       - SMTP_EMAIL=${SMTP_EMAIL}

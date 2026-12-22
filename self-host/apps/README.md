@@ -1,6 +1,6 @@
 # Apps
 
-Independent applications. Each one uses the shared infra (Infisical, the registry, SeaweedFS, the tunnel or Tailscale) and nothing from another app. They start at boot, after the infra, via [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh). Tradecraft is the exception: its containers come back through `restart: unless-stopped` instead ([boot](../../docs/setup/boot.md#not-started-at-boot)).
+Independent applications. Each one uses the shared infra (OpenBao, the registry, SeaweedFS, the tunnel or Tailscale) and nothing from another app. They start at boot, after the infra, via [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh). Tradecraft is the exception: its containers come back through `restart: unless-stopped` instead ([boot](../../docs/setup/boot.md#not-started-at-boot)).
 
 | Folder | What it is |
 |---|---|

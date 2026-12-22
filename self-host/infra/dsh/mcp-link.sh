@@ -2,7 +2,7 @@
 # Keeps dsh linked to the LiteLLM MCP hub. Safe to run on every deploy: it changes nothing while dsh already holds a
 # working hub key, and otherwise creates a key limited to MCP tools and writes dsh's hub entry.
 #   sh mcp-link.sh [--rotate] [--restart] [server ...]
-# Needs LITELLM_MASTER_KEY in the environment. The deploy has it; by hand: infisical run --env=prod -- sh mcp-link.sh
+# Needs LITELLM_MASTER_KEY in the environment. The deploy has it; by hand: python3 ~/infra/openbao/bao-run.py -- sh mcp-link.sh (BAO_TOKEN set)
 #   --rotate   replace the key even if the current one works (also how to change which servers it may use)
 #   --restart  restart dsh after a change so it loads the entry
 # A key made with no server names is granted no server of its own: it can use only servers flagged "available to all

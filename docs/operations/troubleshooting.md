@@ -32,11 +32,13 @@ WSL's `eth0` MTU has dropped to 1280. `ip link show eth0` confirms it. `wsl-star
 |---|---|---|
 | The job sits in *Queued* | The runner is offline (the host is off, or the runner service stopped) | Start the host, or `sudo ./svc.sh start` in `~/actions-runner`. Jobs queued for more than 24 hours are cancelled: re-run them. |
 | `TLS handshake timeout` pulling from Docker Hub | Docker Hub was flaky | Re-run the job |
-| Fails at *Authenticate to Infisical* | Infisical is down, or the machine identity secret changed | `docker ps` in `~/infra/infisical`. Infisical has to be up for any deploy. |
-| `... must be set in Infisical` | A secret is missing from Infisical `prod` | Add it in Infisical and re-run |
+| `bao-run` fails with a connection error | OpenBao is down | `docker ps` in `~/infra/openbao`. OpenBao has to be up for any deploy. |
+| `bao-run` fails with HTTP 400 or 403 on login | The workflow lacks `permissions: id-token: write`, or it ran from a branch other than `main` | Add the permission; deploys only work from `main` |
+| `bao-run: no BAO_TOKEN and no GitHub OIDC token` | Same as above: no `id-token: write` | Add the permission |
+| `... must be set in OpenBao (secret/infra)` | The secret is missing from OpenBao | Add it in the OpenBao UI (`secret/infra`, new version) and re-run |
 | `... repository variable must be set` | A GitHub variable is missing | Settings → Secrets and variables → Actions → Variables |
 
-To run a stack by hand on the host with its secrets, use `infisical run --env=prod -- docker compose up -d` from the stack's folder. Don't run `docker compose config` there: it prints the resolved secrets.
+To run a stack by hand on the host with its secrets, use `python3 ~/infra/openbao/bao-run.py -- docker compose up -d` from the stack's folder, [with `BAO_TOKEN` set](../../self-host/infra/openbao/README.md#running-a-command-with-the-secrets). Don't run `docker compose config` there: it prints the resolved secrets.
 
 ## Renovate isn't opening PRs
 

@@ -83,7 +83,7 @@ How routes get added after that is in [networking](../architecture/networking.md
 | `TS_TAILNET` | `tail1234.ts.net` | The tailnet name for the owner-only services |
 | `TUNNEL_NAME` | `tunnel` | The tunnel `cloudflared-sync` routes through |
 | `CLOUDFLARED_SYNC_ENABLED` | `true` | Turns on label-driven routing |
-| `INFISICAL_SITE_URL`, `INFISICAL_PROJECT_ID`, `INFISICAL_CLIENT_ID` | | Where deploys fetch secrets from, and as which machine identity |
+| `INFISICAL_SITE_URL`, `INFISICAL_PROJECT_ID`, `INFISICAL_CLIENT_ID` | | No longer used by deploys, which read OpenBao ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)). Delete once Infisical is retired |
 
 Optional variables (`*_SUBDOMAIN` overrides, the `*_PUBLIC` switches, backup retention) are described where they are used: [networking](../architecture/networking.md), [backups](../operations/backups.md). GitHub *secrets* hold only what has to exist before Infisical does, or apart from it: `INFISICAL_CLIENT_SECRET`, Infisical's own bootstrap values (`INFISICAL_AUTH_SECRET`, `INFISICAL_ENCRYPTION_KEY`, `INFISICAL_POSTGRES_PASSWORD`, `TS_AUTHKEY`), `DISCORD_WEBHOOK_INFRA_ALERTS` and `RENOVATE_TOKEN`. Everything else lives in Infisical ([ADR 002](../adrs/002-infisical-secret-injection.md)).
 

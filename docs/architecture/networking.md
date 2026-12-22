@@ -39,7 +39,7 @@ Setting the tunnel up the first time is part of [host setup](../setup/host-setup
 An owner-only service gets a sidecar next to it ([ADR 005](../adrs/005-tailscale-for-owner-only-services.md)). The sidecar joins the tailnet as its own device, named after the service, and uses Tailscale Serve to proxy HTTPS on `https://<name>.<TS_TAILNET>` to the service by its compose name. Every sidecar is set up the same way:
 
 - `TS_USERSPACE=true`, `cap_drop: ALL`, `no-new-privileges`, and small memory and PID limits.
-- Advertises `tag:selfhost`. `TS_AUTHKEY` (Infisical `prod`) is used only on first join. After that, the device identity lives in the sidecar's state volume.
+- Advertises `tag:selfhost`. `TS_AUTHKEY` (OpenBao `secret/infra`) is used only on first join. After that, the device identity lives in the sidecar's state volume.
 - Serve config is inline in the compose file (`configs:`), so the sidecar can't be `read_only`.
 
 To add one, copy an existing sidecar block (for example `ts-n8n` in [`infra/n8n/docker-compose.yml`](../../self-host/infra/n8n/docker-compose.yml)) and change the name and the proxy target.

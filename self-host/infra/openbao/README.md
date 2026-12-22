@@ -21,18 +21,32 @@ Each step is yours, because each one handles a key. Claude never sees them.
 4. **Configure.** Run `bash ~/infra/openbao/setup.sh` and paste the root token when asked. It enables KV v2 at `secret/` and GitHub login, and creates the read-only `deploy` policy and role. It's safe to run again.
 5. Open the UI on the tailnet and sign in with the root token to check it.
 
-## Moving off Infisical
+## Changing a secret
 
-Infisical keeps running until every deploy reads from OpenBao.
+In the UI, open `secret/infra`, choose *Create new version*, edit the value and save. Then re-run the deploy of each stack that uses it: containers only read secrets when they start.
+
+## Running a command with the secrets
+
+For a manual run on the host, the same way deploys get their secrets:
+
+```bash
+read -rsp "OpenBao token: " BAO_TOKEN; export BAO_TOKEN
+cd ~/infra/<stack> && python3 ~/infra/openbao/bao-run.py -- docker compose up -d
+```
+
+The token is your root token, or one you create for yourself in the UI. Nothing is printed, but the command you run can print secrets, so don't run `docker compose config` this way.
+
+## Moving off Infisical
 
 | Step | Status |
 |---|---|
 | Stand up OpenBao | Done |
 | Copy every secret across and check it matches | Done, 2026-12-22 (48 secrets) |
-| Switch deploys over one at a time | In progress: registry |
-| Retire Infisical, a week after the last switch | Not started |
+| Switch every deploy over | Done, 2026-12-22: all 17 workflows ran once from OpenBao and passed |
+| Prove rotation works (app secrets and Postgres passwords) | Not started |
+| Retire Infisical | After rotation is proven |
 
-**Until then, change a secret in both places.** To switch a deploy, replace its Infisical steps with [`bao-run.py`](bao-run.py) (the registry workflow is the example).
+Infisical still runs, but nothing reads from it any more. **Change secrets in OpenBao only.** New workflows from the [template](../_template/deploy-workflow.yml.template) already use [`bao-run.py`](bao-run.py).
 
 ## Backups
 

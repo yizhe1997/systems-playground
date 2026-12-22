@@ -21,7 +21,7 @@ docker compose down
 
 ## Infra stacks
 
-Most infra stacks need secrets, and on the host they get them from Infisical at deploy time. To try a change locally, run the stack from its folder with a `.env` built from its `.env.example`. Or check the config without starting anything, using the image's own checker (for example `promtool check config`). Run render checks (`docker compose config`) against dummy values in a scratch folder, never a real `.env`: the output contains the resolved secrets.
+Most infra stacks need secrets, and on the host they get them from OpenBao at deploy time. To try a change locally, run the stack from its folder with a `.env` built from its `.env.example`. Or check the config without starting anything, using the image's own checker (for example `promtool check config`). Run render checks (`docker compose config`) against dummy values in a scratch folder, never a real `.env`: the output contains the resolved secrets.
 
 ## Tests and hooks
 

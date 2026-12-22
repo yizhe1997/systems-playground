@@ -26,7 +26,7 @@ The `wsl-` prefix on the scripts is left over from when the repo targeted only W
 ## Not started at boot
 
 - **dsh and Tradecraft.** Their deploys write the compose file as `compose.yml`, so the `*/docker-compose.yml` glob skips them. A bare `docker compose up -d` without Infisical would recreate them with blank secrets. Their containers still come back through `restart: unless-stopped` ([dsh README](../../self-host/infra/dsh/README.md), [Tradecraft README](../../self-host/apps/tradecraft/README.md)).
-- **Secrets at boot.** The boot scripts run `docker compose up -d` with no Infisical. A stack that gets its secrets only from Infisical (Hindsight, for example) has `:?` guards in its compose file. For that stack the boot run fails without changing anything, and the existing containers come back through `restart: unless-stopped`.
+- **Secrets at boot.** The boot scripts run `docker compose up -d` with no secrets. A stack that gets its secrets only from OpenBao (Hindsight, for example) has `:?` guards in its compose file. For that stack the boot run fails without changing anything, and the existing containers come back through `restart: unless-stopped`.
 
 ## Check
 

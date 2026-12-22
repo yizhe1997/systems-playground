@@ -13,7 +13,7 @@ What this app does, and the main design problem it solves.
 
 ## Boundaries
 
-- Which shared infra it uses (Infisical, SeaweedFS, the registry, observability).
+- Which shared infra it uses (OpenBao, SeaweedFS, the registry, observability).
 - It must not depend on another app's code or data.
 
 ## Contracts

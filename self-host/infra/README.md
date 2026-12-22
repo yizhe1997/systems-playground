@@ -4,7 +4,7 @@ Shared services. Each folder is one Compose stack with its own deploy workflow. 
 
 | Folder | What it is |
 |---|---|
-| [`infisical/`](infisical/README.md) | Secrets manager. Every deploy reads its secrets from here. |
+| [`infisical/`](infisical/README.md) | The previous secrets manager. Deploys no longer read from it; kept running until OpenBao rotation is proven ([ADR 007](../../docs/adrs/007-openbao-instead-of-infisical.md)). |
 | [`openbao/`](openbao/README.md) | Secrets manager replacing Infisical (migration in progress) |
 | [`registry/`](registry/README.md) | Docker registry for the images CI builds |
 | [`seaweedfs/`](seaweedfs/README.md) | Shared S3 object store |

@@ -16,14 +16,14 @@ The language models are not in this stack: they run on a separate GPU machine on
 
 ## Deploy
 
-Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/infra/hindsight/**` changes on `main`, with secrets from Infisical (`prod`):
+Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/infra/hindsight/**` changes on `main`, with secrets from OpenBao (`secret/infra`):
 
 - `HINDSIGHT_POSTGRES_PASSWORD`
 - `HINDSIGHT_TENANT_API_KEY` — the bearer key clients send. Generate with `openssl rand -hex 32`.
 - `HINDSIGHT_LLM_API_KEY` — the key of the main LLM server.
 - `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the key of the consolidation LLM server.
 
-The model settings are required Infisical values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The values for the current setup are in [build 02](hindsight-server-build-02.md).
+The model settings are required OpenBao values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The values for the current setup are in [build 02](hindsight-server-build-02.md).
 
 Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOMAIN` is optional (default `memory`).
 

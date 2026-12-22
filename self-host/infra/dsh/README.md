@@ -33,7 +33,7 @@ Open the launch URL once per browser; it is exchanged for a 30-day session cooki
 `build-infra-dsh.yml` builds the three images into the self-hosted registry; `deploy-infra-dsh.yml` then pulls them to `$INFRA_BASE_DIR/dsh` with secrets from Infisical (`prod`): `OPENROUTER_API_KEY` and/or `ANTHROPIC_API_KEY`, plus the shared `REGISTRY_*` ones. Use dedicated keys with spend limits.
 
 - **Boot.** The workflow installs the file as `compose.yml`, not `docker-compose.yml`, on purpose: `wsl-startup.sh` runs a bare `docker compose up -d` on every `*/docker-compose.yml`, which would recreate the gateway with blank keys. Under this name the boot script skips it and `restart: unless-stopped` restores the existing containers. `docker compose stop` is the kill switch and survives a reboot.
-- **Manual runs on the host** need the same environment. Use the workflow (or `infisical run -- docker compose up -d`); a bare `docker compose up -d` there blanks the keys.
+- **Manual runs on the host** need the same environment. Use the workflow (or `python3 ~/infra/openbao/bao-run.py -- docker compose up -d` [with `BAO_TOKEN` set](../openbao/README.md#running-a-command-with-the-secrets)); a bare `docker compose up -d` there blanks the keys.
 - **Backups.** `wsl-backup.sh` discovers services by that same glob, so `dsh_home` (settings, session history) is not backed up.
 
 ## Reaching it from your devices (Tailscale)
@@ -68,7 +68,8 @@ dsh's own MCP client is installed but ships with no servers. Rather than putting
 Run it by hand to rotate the key, or to grant it named servers instead of relying on the "available to all keys" flag (this also replaces the current key):
 
 ```bash
-cd ~/infra/dsh && infisical run --env=prod -- sh mcp-link.sh --rotate --restart github posthog
+# with BAO_TOKEN set: see the OpenBao README
+cd ~/infra/dsh && python3 ~/infra/openbao/bao-run.py -- sh mcp-link.sh --rotate --restart github posthog
 ```
 
 The key has tool search switched on, so dsh sees four small tools (`mcp_tool_search`, `mcp_tool_call`, and two for agents and skills) instead of every server's full tool list; the model searches, then calls what it found.

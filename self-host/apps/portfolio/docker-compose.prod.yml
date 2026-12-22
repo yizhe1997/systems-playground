@@ -7,7 +7,7 @@ services:
     image: ${REGISTRY_HOST}/systems-playground-backend:latest
     environment:
       # Built from the same variables as the frontend's tunnel label below, so the two cannot
-      # drift apart. Not a secret, so it is not sourced from Infisical.
+      # drift apart. Not a secret, so it is not sourced from OpenBao.
       - FRONTEND_PUBLIC_URL=https://${PORTFOLIO_SUBDOMAIN:-portfolio}.${HOST:?HOST must be set}
       # Drives resumeFilesDir() in resume_files.go - see the matching comment
       # in docker-compose.override.yml.
@@ -24,7 +24,7 @@ services:
   frontend:
     image: ${REGISTRY_HOST}/systems-playground-frontend:latest
     environment:
-      # These read directly from the invoking process's environment (which `infisical run`
+      # These read directly from the invoking process's environment (which `bao-run.py`
       # populates) via compose interpolation — no frontend/.env file needed or written anymore.
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
       - NEXTAUTH_URL=${NEXTAUTH_URL}

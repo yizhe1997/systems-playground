@@ -27,7 +27,7 @@ Clients today: [dsh](../dsh/README.md#mcp-tools) (MCP, linked by its deploy).
 
 ## Setup
 
-Secrets in Infisical (`prod`); the deploy fails without any of them:
+Secrets in OpenBao (`secret/infra`); the deploy fails without any of them:
 
 | Secret | What |
 |---|---|
@@ -46,7 +46,8 @@ Deployed by [`deploy-infra-litellm.yml`](../../../.github/workflows/deploy-infra
 
 ```bash
 echo '{"general_settings":{"disable_env_credential_login":true}}' > /tmp/disable-env-login.json
-infisical run --env=prod -- sh -c 'curl -s -X POST http://127.0.0.1:4010/config/update -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H "Content-Type: application/json" -d @/tmp/disable-env-login.json'
+# with BAO_TOKEN set: see the OpenBao README
+python3 ~/infra/openbao/bao-run.py -- sh -c 'curl -s -X POST http://127.0.0.1:4010/config/update -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H "Content-Type: application/json" -d @/tmp/disable-env-login.json'
 ```
 
 Check your own account can sign in (private window) first. To undo, send the same request with `false`. Checked on a throwaway stack: the shared login stopped working at once and stayed off after a restart, and the master key still worked as an API key. A fresh database loses the setting, so repeat it after a rebuild.

@@ -51,7 +51,7 @@ The script tests run locally with `make test`. bats is a git submodule, so run `
 
 - Never put a self-hosted job on `pull_request` or `pull_request_target`. Only `push`, `workflow_run` and `workflow_dispatch` may reach the host ([ADR 001](../adrs/001-cicd-secrets-and-runner-trust-boundary.md)).
 - Fail fast on a missing `INFRA_BASE_DIR` / `APP_BASE_DIR` / `HOST`. Don't fall back to a default.
-- Read secrets from Infisical. Don't add GitHub secrets unless the value has to exist before Infisical does.
+- Read secrets from OpenBao: wrap the deploy in `python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" --` and give the workflow `permissions: id-token: write` (the [template](../../self-host/infra/_template/deploy-workflow.yml.template) does both). Don't add GitHub secrets unless the value has to exist before OpenBao does.
 - `make new-infra` scaffolds a deploy workflow that already follows these rules.
 
 ## When the host was off
