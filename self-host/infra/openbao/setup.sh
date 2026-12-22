@@ -42,27 +42,7 @@ bao write auth/jwt/role/deploy - <<JSON
 }
 JSON
 
-# One-off: lets the "Migrate Secrets to OpenBao" workflow, and only that workflow on main, write
-# secret/infra. The workflow deletes this role as its last step; re-running setup.sh re-creates it.
-# Remove this block once Infisical is retired.
-bao policy write migrate - <<'HCL'
-path "secret/data/infra"      { capabilities = ["create", "update", "read"] }
-path "auth/jwt/role/migrate"  { capabilities = ["delete"] }
-HCL
-bao write auth/jwt/role/migrate - <<JSON
-{
-  "role_type": "jwt",
-  "user_claim": "repository",
-  "bound_audiences": ["openbao"],
-  "bound_claims": {
-    "repository": "$REPO",
-    "ref": "refs/heads/main",
-    "workflow_ref": "$REPO/.github/workflows/migrate-secrets-to-openbao.yml@refs/heads/main"
-  },
-  "token_policies": ["migrate"],
-  "token_ttl": "10m",
-  "token_max_ttl": "10m"
-}
-JSON
+# The one-off copy from Infisical is done (2026-12-22); its role deleted itself. Drop the policy too.
+bao policy delete migrate >/dev/null
 
 echo "Done. Deploy jobs can now log in as role 'deploy'."
