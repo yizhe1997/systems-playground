@@ -33,7 +33,7 @@ jobs:
 
           TARGET="$INFRA_BASE_DIR/openbao"
           mkdir -p "$TARGET"
-          cp self-host/infra/openbao/docker-compose.yml self-host/infra/openbao/setup.sh "$TARGET/"
+          cp self-host/infra/openbao/docker-compose.yml self-host/infra/openbao/setup.sh self-host/infra/openbao/bao-run.py "$TARGET/"
           umask 077
           printf 'BAO_UNSEAL_KEY=%s\n' "$OPENBAO_UNSEAL_KEY" > "$TARGET/.env"
 
