@@ -26,7 +26,10 @@ services:
     environment:
       # These read directly from the invoking process's environment (which `bao-run.py`
       # populates) via compose interpolation — no frontend/.env file needed or written anymore.
-      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
+      # The :? makes a bare `docker compose up -d` at boot (no OpenBao secrets) fail closed instead of
+      # recreating both containers with empty secrets; restart: unless-stopped brings the old ones back.
+      # One required variable is enough, because compose stops before touching anything.
+      - NEXTAUTH_SECRET=${NEXTAUTH_SECRET:?NEXTAUTH_SECRET must be set (deploys get it from OpenBao)}
       - NEXTAUTH_URL=${NEXTAUTH_URL}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
