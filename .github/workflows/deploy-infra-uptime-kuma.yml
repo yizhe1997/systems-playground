@@ -39,8 +39,7 @@ jobs:
           # HOST is not a secret. Persisting it beside the compose file lets a bare docker compose up -d at
           # boot (wsl-startup.sh has no GitHub variables) render the same tunnel label instead of failing.
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|KUMA_SUBDOMAIN)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
           if [ -n "${KUMA_SUBDOMAIN:-}" ]; then printf "KUMA_SUBDOMAIN=%s\n" "$KUMA_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"

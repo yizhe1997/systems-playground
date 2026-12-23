@@ -93,8 +93,7 @@ jobs:
           # which is not a secret. It lets a bare docker compose up -d at boot (wsl-startup.sh has no
           # GitHub variables) render the same tunnel labels instead of failing on the required variable.
           ENV_FILE="$APP_DIR/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|PORTFOLIO_SUBDOMAIN|PORTFOLIO_API_SUBDOMAIN)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
           if [ -n "${PORTFOLIO_SUBDOMAIN:-}" ]; then printf "PORTFOLIO_SUBDOMAIN=%s\n" "$PORTFOLIO_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
           if [ -n "${PORTFOLIO_API_SUBDOMAIN:-}" ]; then printf "PORTFOLIO_API_SUBDOMAIN=%s\n" "$PORTFOLIO_API_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi

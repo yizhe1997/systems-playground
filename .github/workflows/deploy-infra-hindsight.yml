@@ -62,8 +62,7 @@ jobs:
           # their :? guards and the existing container is restored by its restart policy. The old
           # Cloudflare Access lines for the UI are dropped (it is on Tailscale now, ADR 005).
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|HINDSIGHT_SUBDOMAIN|HINDSIGHT_UI_SUBDOMAIN|HINDSIGHT_UI_ACCESS_AUD|CF_ACCESS_TEAM)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
           if [ -n "${HINDSIGHT_SUBDOMAIN:-}" ]; then printf "HINDSIGHT_SUBDOMAIN=%s\n" "$HINDSIGHT_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"

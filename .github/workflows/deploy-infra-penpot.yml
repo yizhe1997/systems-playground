@@ -71,8 +71,7 @@ jobs:
           elif [ -n "${TS_TAILNET:-}" ]; then PUBLIC_URI="https://penpot.${TS_TAILNET}"
           else PUBLIC_URI="http://localhost:9001"; fi
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|PENPOT_SUBDOMAIN|PENPOT_PUBLIC_URI|PENPOT_PUBLIC)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           {
             printf "HOST=%s\n" "$HOST"
             printf "PENPOT_PUBLIC_URI=%s\n" "$PUBLIC_URI"

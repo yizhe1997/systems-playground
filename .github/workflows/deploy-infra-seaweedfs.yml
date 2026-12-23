@@ -64,8 +64,7 @@ jobs:
           # other value is dropped, because compose treats every non-empty value as on.
           if [ "${S3_ADMIN_PUBLIC:-}" != "true" ]; then unset S3_ADMIN_PUBLIC; fi
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|S3_SUBDOMAIN|SEAWEEDFS_BUCKETS|S3_ADMIN_SUBDOMAIN|S3_ADMIN_PUBLIC)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
           if [ -n "${S3_SUBDOMAIN:-}" ]; then printf "S3_SUBDOMAIN=%s\n" "$S3_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
           if [ -n "${SEAWEEDFS_BUCKETS:-}" ]; then printf "SEAWEEDFS_BUCKETS=%s\n" "$SEAWEEDFS_BUCKETS" >> "$ENV_FILE.tmp"; fi

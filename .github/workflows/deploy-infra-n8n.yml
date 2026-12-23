@@ -76,8 +76,7 @@ jobs:
           # The route settings are not secrets. Persisting them beside the compose file lets a bare
           # docker compose up -d at boot (wsl-startup.sh has no GitHub variables) render the same label.
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|N8N_SUBDOMAIN|N8N_PUBLIC|N8N_HOST)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           printf "N8N_HOST=%s\n" "$N8N_HOST" >> "$ENV_FILE.tmp"
           if [ -n "${N8N_PUBLIC:-}" ]; then
             printf "N8N_PUBLIC=true\nHOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"

@@ -66,8 +66,7 @@ jobs:
           # PROXY_BASE_URL. The secrets are NOT persisted: at boot that bare up fails closed on their :? guards and the
           # existing containers are restored by their restart policy.
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^TS_TAILNET=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           if [ -n "${TS_TAILNET:-}" ]; then printf "TS_TAILNET=%s\n" "$TS_TAILNET" >> "$ENV_FILE.tmp"; fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"
           rm -f "$ENV_FILE.tmp"

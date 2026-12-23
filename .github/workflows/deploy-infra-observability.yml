@@ -65,8 +65,7 @@ jobs:
           # boot renders the same label.
           if [ "${GRAFANA_PUBLIC:-}" != "true" ]; then unset GRAFANA_PUBLIC; fi
           ENV_FILE="$TARGET/.env"
-          touch "$ENV_FILE"
-          grep -v -E "^(HOST|GRAFANA_SUBDOMAIN|GRAFANA_PUBLIC)=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
           if [ -n "${GRAFANA_PUBLIC:-}" ]; then
             : "${HOST:?HOST repository variable must be set when GRAFANA_PUBLIC=true}"
             printf "GRAFANA_PUBLIC=true\nHOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
