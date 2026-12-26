@@ -78,7 +78,15 @@ done
 # database yet; the portfolio's SQLite DB is the first real case, which is also why this list isn't
 # named "Postgres" anymore. Redis is handled separately below (SAVE, not a stop) since a database
 # needs a clean stop to be consistent but a cache-store snapshot doesn't.
-STOP_BEFORE_SNAPSHOT=("portfolio:backend")
+# ezBookkeeping keeps everything in SQLite too.
+# Overridable via env so the test suite can use fixture names, like PG_DATABASES below.
+# shellcheck disable=SC2206
+STOP_BEFORE_SNAPSHOT=(${STOP_BEFORE_SNAPSHOT_OVERRIDE:-portfolio:backend ezbookkeeping:ezbookkeeping})
+# A Postgres-only run takes no volume snapshots and exits before the restart in step 3, so it must
+# not stop anything.
+[ "${PG_ONLY:-0}" = "1" ] && STOP_BEFORE_SNAPSHOT=()
+# The stop, start and exec calls below name the project with -p. Without it Compose loads the whole
+# compose file, which fails here: its required secrets only exist during a deploy.
 
 echo "[*] Stopping database-backed services for a consistent snapshot..."
 for ENTRY in "${STOP_BEFORE_SNAPSHOT[@]}"; do
@@ -86,7 +94,7 @@ for ENTRY in "${STOP_BEFORE_SNAPSHOT[@]}"; do
   SVC_NAME="${ENTRY##*:}"
   if [ -f "$SVC_DIR/docker-compose.yml" ]; then
     echo "    -> Stopping $ENTRY"
-    if ! (cd "$SVC_DIR" && docker compose stop "$SVC_NAME"); then
+    if ! (cd "$SVC_DIR" && docker compose -p "${ENTRY%%:*}" stop "$SVC_NAME"); then
       alert "Failed to stop $ENTRY before backup — its volume snapshot may be inconsistent"
       FAILED=1
     fi
@@ -108,7 +116,7 @@ for ENTRY in "${REDIS_SNAPSHOT_SERVICES[@]}"; do
   SVC_NAME="${ENTRY##*:}"
   if [ -f "$SVC_DIR/docker-compose.yml" ]; then
     echo "    -> SAVE on $ENTRY"
-    (cd "$SVC_DIR" && docker compose exec -T "$SVC_NAME" redis-cli SAVE) || \
+    (cd "$SVC_DIR" && docker compose -p "${ENTRY%%:*}" exec -T "$SVC_NAME" redis-cli SAVE) || \
       alert "Redis SAVE failed for $ENTRY before backup — its volume snapshot may be stale"
   fi
 done
@@ -208,7 +216,7 @@ for ENTRY in "${STOP_BEFORE_SNAPSHOT[@]}"; do
   SVC_NAME="${ENTRY##*:}"
   if [ -f "$SVC_DIR/docker-compose.yml" ]; then
     echo "    -> Starting $ENTRY"
-    if ! (cd "$SVC_DIR" && docker compose start "$SVC_NAME"); then
+    if ! (cd "$SVC_DIR" && docker compose -p "${ENTRY%%:*}" start "$SVC_NAME"); then
       alert "Failed to restart $ENTRY after backup — it is still down, check it manually"
       FAILED=1
     fi

@@ -51,6 +51,9 @@ services:
   widget:
     image: alpine:3.20
     command: sleep infinity
+    stop_grace_period: 1s
+    environment:
+      SECRET: ${WIDGET_SECRET:?only set during a deploy}
     volumes:
       - data:/data
 volumes:
@@ -75,7 +78,11 @@ volumes:
 EOF
 
   cd "$TEST_DIR"
-  docker compose -f widget/docker-compose.yml -p widget up -d
+  # Like the real apps, the widget needs a secret that the backup does not have, and is stopped for its snapshot.
+  export STOP_BEFORE_SNAPSHOT_OVERRIDE="widget:widget"
+  WIDGET_SECRET=x docker compose -f widget/docker-compose.yml -p widget up -d
+  WIDGET_CID="$(docker ps -q --filter label=com.docker.compose.project=widget)"
+  docker inspect -f '{{.State.StartedAt}}' "$WIDGET_CID" > "$TEST_DIR/.widget-started-before.txt"
   docker compose -f bats-pg/docker-compose.yml -p bats-pg up -d
   export PG_CID
   PG_CID="$(docker ps -q --filter label=com.docker.compose.project=bats-pg --filter label=com.docker.compose.service=db)"
@@ -98,6 +105,7 @@ EOF
   bash wsl-backup.sh > "$TEST_DIR/.backup.log" 2>&1
   echo $? > "$TEST_DIR/.backup.exit"
   set -e
+  docker inspect -f '{{.State.Running}} {{.State.StartedAt}}' "$WIDGET_CID" > "$TEST_DIR/.widget-after-backup.txt"
 
   export RUN_DIR
   RUN_DIR="$(find "$TEST_DIR/backups" -maxdepth 1 -type d -name '2*' | sort | tail -1)"
@@ -110,6 +118,7 @@ EOF
   # PG_ONLY run (a later timestamp than RUN_DIR): dumps only, no tarballs.
   sleep 1
   PG_ONLY=1 bash wsl-backup.sh > "$TEST_DIR/.pgonly.log" 2>&1
+  docker inspect -f '{{.State.Running}}' "$WIDGET_CID" > "$TEST_DIR/.widget-after-pgonly.txt"
   export PGONLY_DIR
   PGONLY_DIR="$(find "$TEST_DIR/backups" -maxdepth 1 -type d -name '2*' | sort | tail -1)"
 
@@ -121,7 +130,7 @@ EOF
 
 teardown_file() {
   cd "$TEST_DIR" 2>/dev/null || true
-  docker compose -f widget/docker-compose.yml -p widget down -v 2>/dev/null || true
+  WIDGET_SECRET=x docker compose -f widget/docker-compose.yml -p widget down -v 2>/dev/null || true
   docker compose -f bats-pg/docker-compose.yml -p bats-pg down -v 2>/dev/null || true
   docker volume rm "restored_${WIDGET_VOL:-__none__}" 2>/dev/null || true
 }
@@ -132,6 +141,16 @@ teardown_file() {
 
 @test "backup: exits 0" {
   [ "$(cat "$TEST_DIR/.backup.exit")" = "0" ]
+}
+
+@test "backup: stops and restarts a service whose compose file needs a secret" {
+  read -r running started < "$TEST_DIR/.widget-after-backup.txt"
+  [ "$running" = "true" ]
+  [ "$started" != "$(cat "$TEST_DIR/.widget-started-before.txt")" ]
+}
+
+@test "PG_ONLY: leaves services running" {
+  [ "$(cat "$TEST_DIR/.widget-after-pgonly.txt")" = "true" ]
 }
 
 @test "backup: produces the widget volume tarball" {
