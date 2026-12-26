@@ -23,6 +23,7 @@ All of them live in [`.github/workflows/`](../../.github/workflows/). Most can a
 |---|---|
 | Deploy App - Portfolio | A portfolio build finishes, or its compose files change |
 | Deploy App - Tradecraft | *Build and Push Tradecraft* finishes. Lands as `compose.yml`, like dsh. |
+| Deploy App - ezBookkeeping | Its compose files change (third-party image, so no build) |
 | Deploy Infra - n8n | *Build and Push n8n* finishes |
 | Deploy Infra - dsh | *Build and Push dsh* finishes. The compose file lands as `compose.yml`, so the boot script skips it ([dsh README](../../self-host/infra/dsh/README.md)). |
 | Deploy Infra - Hindsight, LiteLLM, OpenBao, Observability, Penpot, Registry, SeaweedFS, Uptime Kuma | That stack's folder changes. Hindsight ignores `.md`/`.svg` changes. Observability also reloads or restarts whichever services' config changed. |

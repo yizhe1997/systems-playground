@@ -105,6 +105,7 @@ Every port a compose file publishes on the host. Check it before you pick a port
 | 8025 | penpot Mailpit UI | |
 | 8082 | observability: cAdvisor | |
 | 8085 / 8086 | portfolio backend / frontend (dev) | |
+| 8087 | ezbookkeeping | loopback, `EZB_PORT`; Tailscale `ezbookkeeping` |
 | 8200 | openbao | loopback; Tailscale `openbao` |
 | 8333 | seaweedfs S3 API | loopback, tunnel |
 | 8888 | hindsight API + MCP | loopback, tunnel |

@@ -6,6 +6,7 @@ Independent applications. Each one uses the shared infra (OpenBao, the registry,
 |---|---|
 | [`portfolio/`](portfolio/README.md) | Public personal site: CMS, blog and resume requests (Go + Next.js, Redis, SQLite) |
 | [`tradecraft/`](tradecraft/README.md) | Trading journal with an MCP endpoint for agents (Go + Next.js, Postgres) |
+| [`ezbookkeeping/`](ezbookkeeping/README.md) | Expense tracking from receipt photos (third-party image, SQLite) |
 | [`scripts/`](scripts/README.md) | Boot, shutdown, backup and restore for this layer, deployed to `~/apps/`. Its backups are separate from the infra layer's. |
 | `_template/` | Scaffold for `make new-app` |
 

@@ -1,0 +1,66 @@
+name: Deploy App - ezBookkeeping
+
+# A third-party image, so there is no build step: a push that changes the compose files deploys.
+# No rotation schedule on purpose. EZB_SECRET_KEY encrypts tokens and stored two-factor secrets, and LiteLLM holds the
+# other side of EZB_LLM_API_KEY (self-host/infra/openbao/README.md#rotation).
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'self-host/apps/ezbookkeeping/docker-compose*.yml'
+      - '.github/workflows/deploy-app-ezbookkeeping.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ezbookkeeping
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token, used to log in to OpenBao as role "deploy"
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    env:
+      APP_BASE_DIR: ${{ vars.APP_BASE_DIR }}
+      TS_TAILNET: ${{ vars.TS_TAILNET }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Deploy ezBookkeeping
+        run: |
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          set -e
+          : "${APP_BASE_DIR:?APP_BASE_DIR repository variable must be set}"
+          : "${TS_TAILNET:?TS_TAILNET repository variable must be set}"
+          : "${EZB_SECRET_KEY:?EZB_SECRET_KEY must be set in OpenBao (secret/infra)}"
+          : "${EZB_LLM_API_KEY:?EZB_LLM_API_KEY must be set in OpenBao (secret/infra)}"
+          export EZB_ROOT_URL="https://ezbookkeeping.$TS_TAILNET/"
+          export EZB_LLM_BASE_URL="http://litellm:4000/v1/"
+          APP_DIR="$APP_BASE_DIR/ezbookkeeping"
+          mkdir -p "$APP_DIR"
+
+          # No .env is written. A bare docker compose up at boot stops on the missing secrets without touching
+          # anything, and restart: unless-stopped brings the containers back.
+          echo "Copying the compose files to $APP_DIR..."
+          cp -v self-host/apps/ezbookkeeping/docker-compose.yml "$APP_DIR/"
+          cp -v self-host/apps/ezbookkeeping/docker-compose.prod.yml "$APP_DIR/docker-compose.override.yml"
+
+          cd "$APP_DIR"
+          docker compose pull
+          docker compose up -d --wait --wait-timeout 120
+
+          # The health check does not cover receipt scanning, so ask the hub, from inside the app, which models its
+          # key may use.
+          MODEL="$(docker compose exec -T ezbookkeeping printenv EBK_LLM_IMAGE_RECOGNITION_OPENAI_COMPATIBLE_MODEL_ID)"
+          docker compose exec -T ezbookkeeping wget -qO- --header "Authorization: Bearer $EZB_LLM_API_KEY" "${EZB_LLM_BASE_URL}models" | grep -qF "\"$MODEL\"" \
+            || { echo "The app is up, but EZB_LLM_API_KEY cannot use $MODEL in LiteLLM"; exit 1; }
+          echo "Deployed, tailnet only: $EZB_ROOT_URL"
+          '
+
+      - name: Prune old images
+        run: docker image prune -f

@@ -59,6 +59,7 @@ Models live in the database (`STORE_MODEL_IN_DB`), added in the UI (*Models → 
 | Name | Upstream | Notes |
 |---|---|---|
 | `qwen4-35b-a3b` | `openai/qwen4-35b-a3b` at `http://<gpu-box>:8001/v1`, the GPU box's llama-server ([Hindsight build 02](../hindsight/hindsight-server-build-02.md)) | 2 slots of 32k context, shared with Hindsight: an agent request takes one of Hindsight's two. Too small for harnesses that need 64k (Hermes). The upstream key is the GPU box's `qwen.key`, entered in the UI and stored encrypted in the database. Those two are its only copies, so keep one in your password manager too. Changing it on the GPU box means updating it here. |
+| `qwen4-receipts` | the same model and address | LiteLLM Params add `"chat_template_kwargs": {"enable_thinking": false}`: reading a receipt does not need thinking, and it cut scans from 9-24 s to about 8 s. Needs the GPU box's llama-server started with its `mmproj` file. |
 
 Checked on 2026-12-22, through the hub:
 - `chat_template_kwargs` reaches llama-server unchanged, whether sent at the top level or inside `extra_body`. That's the field Hindsight uses for `reasoning_effort` and `enable_thinking`. Seen with a temporary capture upstream; with `enable_thinking: false` the reply had no reasoning.
@@ -69,6 +70,7 @@ Checked on 2026-12-22, through the hub:
 | Client | Key allows | Reaches the hub at |
 |---|---|---|
 | Hindsight | `qwen4-35b-a3b` only, MCP blocked | `http://litellm:4000/v1`, over `litellm-clients` |
+| ezBookkeeping | `qwen4-receipts` only, MCP blocked, no auto-rotation (OpenBao holds a copy) | `http://litellm:4000/v1`, over `litellm-clients` |
 
 Checked on 2026-12-23 with Hindsight's key, from inside its container: it sees only `qwen4-35b-a3b`, lists 0 MCP tools ("not allowed to access any MCP servers"), and gets 403 on admin routes. A memory saved and searched through Hindsight showed up in the hub's log as model calls from Hindsight, all 200.
 

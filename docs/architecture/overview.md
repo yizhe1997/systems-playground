@@ -30,6 +30,7 @@ There are two doors. A service uses one or the other, and that choice sits in it
 |---|---|---|---|
 | Portfolio | [`apps/portfolio`](../../self-host/apps/portfolio/) | Public personal site with a CMS admin and resume requests | **Public:** `portfolio.<HOST>`, API `portfolio-api.<HOST>` |
 | Tradecraft | [`apps/tradecraft`](../../self-host/apps/tradecraft/) | Trading journal, with an MCP endpoint for agents | **Public:** `tradecraft.<HOST>` (has its own sign-in) |
+| ezBookkeeping | [`apps/ezbookkeeping`](../../self-host/apps/ezbookkeeping/) | Expense tracking from receipt photos, with an MCP endpoint for agents | Tailnet: `ezbookkeeping` |
 | Uptime Kuma | [`infra/uptime-kuma`](../../self-host/infra/uptime-kuma/) | Uptime checks and a status page | **Public:** `kuma.<HOST>` |
 | SeaweedFS | [`infra/seaweedfs`](../../self-host/infra/seaweedfs/) | Shared S3 object store (portfolio resumes, Tradecraft images) | **Public:** S3 API `s3.<HOST>` (keyed). Admin UI: tailnet `s3-admin` |
 | Hindsight | [`infra/hindsight`](../../self-host/infra/hindsight/) | Agent memory shared by every coding agent | **Public:** API and MCP `memory.<HOST>` (keyed). Control Plane UI: tailnet `memory-ui` |

@@ -1,0 +1,39 @@
+services:
+  # Every setting is an env override of conf/ezbookkeeping.ini: EBK_<SECTION>_<KEY>.
+  ezbookkeeping:
+    image: mayswind/ezbookkeeping:2.2.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${EZB_PORT:-8087}:8080"
+    environment:
+      EBK_SERVER_ROOT_URL: ${EZB_ROOT_URL:-http://localhost:8087/}
+      # Encrypts login and MCP tokens and the stored two-factor secrets. Never rotate it: every token stops working and
+      # two-factor sign-in breaks.
+      EBK_SECURITY_SECRET_KEY: ${EZB_SECRET_KEY:?EZB_SECRET_KEY must be set (see .env.example)}
+      EBK_USER_ENABLE_REGISTER: ${EZB_ENABLE_REGISTER:-false}
+      EBK_LOG_MODE: console
+      EBK_MCP_ENABLE_MCP: "true"
+      # Receipt photos -> prefilled transaction, read by a model behind the LiteLLM gateway.
+      EBK_AI_TRANSACTION_FROM_AI_IMAGE_RECOGNITION: "true"
+      EBK_LLM_IMAGE_RECOGNITION_LLM_PROVIDER: openai_compatible
+      EBK_LLM_IMAGE_RECOGNITION_OPENAI_COMPATIBLE_BASE_URL: ${EZB_LLM_BASE_URL:?EZB_LLM_BASE_URL must be set (see .env.example)}
+      EBK_LLM_IMAGE_RECOGNITION_OPENAI_COMPATIBLE_API_KEY: ${EZB_LLM_API_KEY:-}
+      EBK_LLM_IMAGE_RECOGNITION_OPENAI_COMPATIBLE_MODEL_ID: ${EZB_LLM_MODEL:-qwen4-receipts}
+      # Default is 60 s, too short if the model server reads images on the CPU.
+      EBK_LLM_IMAGE_RECOGNITION_REQUEST_TIMEOUT: "180000"
+    volumes:
+      - data:/ezbookkeeping/data
+      - storage:/ezbookkeeping/storage
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz.json"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:
+  storage:

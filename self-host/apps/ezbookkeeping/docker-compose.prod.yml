@@ -1,0 +1,49 @@
+# Production override. deploy-app-ezbookkeeping.yml installs it on the host as docker-compose.override.yml.
+# Owner-only: reached over Tailscale at https://ezbookkeeping.<TS_TAILNET> (ADR 005), never through the tunnel.
+
+services:
+  ezbookkeeping:
+    # litellm-clients: receipt photos go to the model through the LiteLLM hub at http://litellm:4000. Other clients on
+    # that network can reach this app's port too; its own login is what stops them.
+    networks:
+      - default
+      - litellm-clients
+
+  # Same shape as the other Tailscale sidecars. TS_AUTHKEY (OpenBao) is only needed for the first join: after that the
+  # device's identity lives in its state volume.
+  ts-ezbookkeeping:
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_EXTRA_ARGS: --advertise-tags=tag:selfhost
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_HOSTNAME: ezbookkeeping
+    volumes:
+      - ts_state:/var/lib/tailscale
+    configs:
+      - source: serve
+        target: /config/serve.json
+    # Not read_only: Compose cannot mount an inline config into a read-only container.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+
+networks:
+  litellm-clients:
+    external: true
+
+volumes:
+  ts_state:
+
+# $${TS_CERT_DOMAIN} reaches the container as ${TS_CERT_DOMAIN}, which it fills in with the device's own name.
+configs:
+  serve:
+    content: |
+      {"TCP": {"443": {"HTTPS": true}},
+       "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://ezbookkeeping:8080"}}}}}
