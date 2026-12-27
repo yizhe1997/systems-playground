@@ -1,0 +1,71 @@
+name: Deploy Infra - Health Proxy
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'self-host/infra/health-proxy/**'
+      - '!self-host/infra/health-proxy/**/*.md'
+      - '.github/workflows/deploy-infra-health-proxy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token, used to log in to OpenBao as role "deploy"
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    env:
+      INFRA_BASE_DIR: ${{ vars.INFRA_BASE_DIR }}
+      HOST: ${{ vars.HOST }}
+      HEALTH_SUBDOMAIN: ${{ vars.HEALTH_SUBDOMAIN }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Deploy health-proxy
+        run: |
+          python3 "$GITHUB_WORKSPACE/self-host/infra/openbao/bao-run.py" -- bash -c '
+          set -e
+          : "${INFRA_BASE_DIR:?INFRA_BASE_DIR repository variable must be set}"
+          : "${HOST:?HOST repository variable must be set (your domain, e.g. example.com)}"
+          : "${HEALTH_TOKEN:?HEALTH_TOKEN must be set in OpenBao (secret/infra)}"
+          # It is one URL path segment and the only thing hiding the results, so insist on a long hex one.
+          [[ "$HEALTH_TOKEN" =~ ^[0-9a-f]{64}$ ]] || { echo "❌ HEALTH_TOKEN must be 64 hex characters (openssl rand -hex 32)"; exit 1; }
+          TARGET="$INFRA_BASE_DIR/health-proxy"
+          mkdir -p "$TARGET"
+
+          echo "📦 Syncing health-proxy compose + config..."
+          cp -v self-host/infra/health-proxy/{docker-compose.yml,check.sh,services.txt,nginx.conf,status.js} "$TARGET/"
+
+          # HOST is not a secret. Persisting it beside the compose file keeps the tunnel label the same for
+          # any later compose command. HEALTH_TOKEN is NOT persisted: a bare up at boot fails closed on its
+          # :? guard and the existing containers are restored by their restart policy.
+          ENV_FILE="$TARGET/.env"
+          : > "$ENV_FILE.tmp" # from scratch: lines no longer written here do not survive
+          printf "HOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
+          if [ -n "${HEALTH_SUBDOMAIN:-}" ]; then printf "HEALTH_SUBDOMAIN=%s\n" "$HEALTH_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
+          cat "$ENV_FILE.tmp" > "$ENV_FILE"
+          rm -f "$ENV_FILE.tmp"
+
+          cd "$TARGET" || { echo "❌ Directory $TARGET not found!"; exit 1; }
+          echo "🔄 Restarting health-proxy..."
+          docker compose pull
+          # up -d alone does not notice a changed bind-mounted file. Both containers are stateless and
+          # start in a second, so recreate them every time.
+          docker compose up -d --force-recreate
+
+          # OpenBao just served this deploy, so it must be reported up. The URL goes over stdin, never on
+          # a command line.
+          for i in $(seq 1 20); do
+            printf "url = \"http://127.0.0.1:18095/%s/openbao\"\n" "$HEALTH_TOKEN" | curl -sf -o /dev/null -K - && break
+            [ "$i" = 20 ] && { echo "❌ health-proxy does not report openbao as up"; docker compose logs --tail 30; exit 1; }
+            sleep 2
+          done
+          echo "✅ health-proxy deployed."
+          '
+
+      - name: Prune old images
+        run: docker image prune -f

@@ -1,0 +1,12 @@
+# One owner-only service per line: name, address on the host, status that means "up", and optionally
+# text the response must also contain. The name is the last part of the monitor's URL.
+grafana        http://127.0.0.1:3030/api/health         200
+n8n            http://127.0.0.1:5678/healthz/readiness  200
+openbao        http://127.0.0.1:8200/v1/sys/health      200
+litellm        http://127.0.0.1:4010/health/readiness   200  "db":"connected"
+ezbookkeeping  http://127.0.0.1:18087/healthz.json      200
+dsh            http://127.0.0.1:3080/                   401
+penpot         http://127.0.0.1:9001/                   200
+memory-ui      http://127.0.0.1:9999/dashboard          200
+s3-admin       http://127.0.0.1:23646/login             200
+s3             http://127.0.0.1:8333/                   403

@@ -26,7 +26,7 @@ All of them live in [`.github/workflows/`](../../.github/workflows/). Most can a
 | Deploy App - ezBookkeeping | Its compose files change (third-party image, so no build) |
 | Deploy Infra - n8n | *Build and Push n8n* finishes |
 | Deploy Infra - dsh | *Build and Push dsh* finishes. The compose file lands as `compose.yml`, so the boot script skips it ([dsh README](../../self-host/infra/dsh/README.md)). |
-| Deploy Infra - Hindsight, LiteLLM, OpenBao, Observability, Penpot, Registry, SeaweedFS, Uptime Kuma | That stack's folder changes. Hindsight ignores `.md`/`.svg` changes. Observability also reloads or restarts whichever services' config changed. |
+| Deploy Infra - Health Proxy, Hindsight, LiteLLM, OpenBao, Observability, Penpot, Registry, SeaweedFS, Uptime Kuma | That stack's folder changes. Health Proxy ignores `.md` changes, Hindsight `.md`/`.svg` changes. Observability also reloads or restarts whichever services' config changed. |
 | Deploy Infra - Scripts / Deploy App - Scripts | *Test Infra Scripts* / *Test Apps Scripts* pass on `main`. These copy the boot, backup and restore scripts to the host. |
 
 **Test** (GitHub-hosted runner; these also run on pull requests, which is safe because they never touch the host):
@@ -35,6 +35,7 @@ All of them live in [`.github/workflows/`](../../.github/workflows/). Most can a
 |---|---|
 | Test Infra Scripts | `wsl-startup.sh`, `wsl-shutdown.sh`, `wsl-backup.sh`, `pg-restore.sh` and `cloudflared-sync.sh` for infra (bats) |
 | Test Apps Scripts | The apps layer's scripts (bats) |
+| Test Health Proxy | The `health-proxy` stack, run for real as a throwaway project (bats). Skipped locally under Docker Desktop. |
 | Test Bootstrap Script | `scripts/bootstrap.sh` (bats) |
 | Test Tradecraft | Tradecraft's Go and frontend tests |
 

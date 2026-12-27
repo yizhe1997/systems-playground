@@ -1,0 +1,29 @@
+name: Test Health Proxy
+
+# GitHub-hosted runner, so it is safe on pull_request (ADR 001). Same file as `make test-infra` runs
+# locally, but there it is skipped under Docker Desktop, so this is the run that always happens.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'self-host/infra/health-proxy/**'
+      - 'scripts/tests/test-health-proxy.bats'
+      - '.github/workflows/test-health-proxy.yml'
+  pull_request:
+    paths:
+      - 'self-host/infra/health-proxy/**'
+      - 'scripts/tests/test-health-proxy.bats'
+      - '.github/workflows/test-health-proxy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health-proxy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-health-proxy.bats

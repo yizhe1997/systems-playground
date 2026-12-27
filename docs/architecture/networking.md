@@ -81,6 +81,10 @@ Grafana, Penpot, n8n and the SeaweedFS admin UI each have their own login. Each 
 
 Set the variable, then re-run that stack's deploy workflow. The sidecar stays. Penpot and n8n each build their URLs from one name, so with the switch on, their tailnet name stops working. dsh, LiteLLM, the Hindsight UI and OpenBao have no switch on purpose: without Tailscale they would have no gate at all (ADR 005, rule 6).
 
+### Monitoring from outside
+
+An outside monitor can't reach a tailnet name. [`health-proxy`](../../self-host/infra/health-proxy/README.md) checks the owner-only services from the host and publishes only up or down for each, at `health.<HOST>/<secret>/<service>` (ADR 005, rule 7).
+
 ### The WSL MTU fix
 
 Once Tailscale is installed on Windows, WSL gives `eth0` an MTU of 1280. The sidecars' WireGuard packets no longer fit, and `*.ts.net` stalls, but only from the host PC itself. [`wsl-startup.sh`](../../self-host/infra/scripts/wsl-startup.sh) sets the MTU back to 1500 at every boot.
@@ -114,4 +118,5 @@ Every port a compose file publishes on the host. Check it before you pick a port
 | 9999 | hindsight Control Plane UI | loopback; Tailscale `memory-ui` |
 | 18085 / 18086 | portfolio backend / frontend (prod) | tunnel |
 | 18090 | tradecraft (prod) | loopback, tunnel |
+| 18095 | health-proxy | loopback, tunnel; `HEALTH_PORT` |
 | 23646 | seaweedfs admin UI | loopback; Tailscale `s3-admin`; tunnel only if `S3_ADMIN_PUBLIC=true` |

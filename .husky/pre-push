@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-WATCHED_PATHS="scripts/bootstrap.sh scripts/tests self-host/infra/scripts self-host/apps/scripts"
+WATCHED_PATHS="scripts/bootstrap.sh scripts/tests self-host/infra/scripts self-host/infra/health-proxy self-host/apps/scripts"
 
 # Diff against the upstream tracking branch if one exists, to see if this push actually touches
 # anything under test. If there's no upstream yet (brand-new local branch), fall through and just

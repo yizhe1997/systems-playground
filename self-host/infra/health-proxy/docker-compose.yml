@@ -1,0 +1,59 @@
+# Lets UptimeRobot, outside this host, see whether owner-only services are up (ADR 005, rule 7).
+# Two containers, so the one the internet can reach has no way to the host's loopback ports:
+#   checker  sees the loopback ports, accepts no connections, writes up/down to a shared folder
+#   status   answers the tunnel, can only read that folder
+x-hardened: &hardened
+  # nginx's own image has everything both need: curl for the checker, njs for the status server.
+  image: nginx:1.31.11-alpine
+  user: "101:101" # nginx
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 64m
+  pids_limit: 64
+  restart: unless-stopped
+
+services:
+  checker:
+    <<: *hardened
+    network_mode: host # the owner-only services listen on the host loopback
+    entrypoint: ["sh", "/checker/check.sh"]
+    init: true
+    volumes:
+      - ./check.sh:/checker/check.sh:ro
+      - ./services.txt:/checker/services.txt:ro
+      - results:/results
+
+  status:
+    <<: *hardened
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    environment:
+      # Never written to .env: a bare up at boot fails closed here, and the running container is
+      # restored by its restart policy.
+      HEALTH_TOKEN: ${HEALTH_TOKEN:?HEALTH_TOKEN must be set in OpenBao (secret/infra)}
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./status.js:/etc/nginx/status.js:ro
+      - results:/results:ro
+    tmpfs:
+      - /tmp:uid=101,gid=101,size=1m
+      - /var/cache/nginx:uid=101,gid=101,size=1m
+    ports:
+      - "127.0.0.1:${HEALTH_PORT:-18095}:8080"
+    labels:
+      - cloudflare.tunnel.hostname=${HEALTH_SUBDOMAIN:-health}.${HOST:?HOST must be set}
+      - cloudflare.tunnel.port=${HEALTH_PORT:-18095}
+
+networks:
+  default:
+    driver_opts:
+      # No NAT: the status server cannot open connections to the internet or the LAN.
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+volumes:
+  # In memory: results are worthless after a reboot, and the checker rewrites them every minute.
+  results:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=101,gid=101,mode=0755,size=1m
