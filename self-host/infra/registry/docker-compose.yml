@@ -1,6 +1,6 @@
 services:
   registry:
-    image: registry:3.1.4
+    image: registry:3.1.5
     container_name: registry
     restart: unless-stopped
     ports:
