@@ -71,7 +71,7 @@ Recommended order for a full disaster-recovery restore (fresh host):
 
 1. Deploy this repo's compose files to the host as usual (via the deploy workflows, or manually) — you need the directory structure in place before restoring into it. *Deploy Infra - OpenBao* also writes the unseal key into its `.env`.
 2. Restore `volume_openbao_data.tar.gz` (generic recipe below), then start OpenBao and confirm it is unsealed: `docker exec openbao bao status` shows `Sealed false`.
-3. Restore every other infra service's databases and volumes in any order — n8n, Penpot, Hindsight, LiteLLM, SeaweedFS (its `seaweedfs_data` volume holds every bucket, including the portfolio's resumes), uptime-kuma, registry. Portfolio and other apps are backed up separately — see [the apps-layer scripts README](../../apps/scripts/README.md).
+3. Restore every other infra service's databases and volumes in any order — n8n, Penpot, Hindsight, LiteLLM, SeaweedFS (its `seaweedfs_data` volume holds every bucket, including the portfolio's resumes), registry. Portfolio and other apps are backed up separately — see [the apps-layer scripts README](../../apps/scripts/README.md).
 
 ### Restoring a Docker volume
 

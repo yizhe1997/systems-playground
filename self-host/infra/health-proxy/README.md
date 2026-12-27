@@ -1,6 +1,6 @@
 # health-proxy
 
-Tells an outside monitor (UptimeRobot) whether the owner-only services are up, without letting it reach them ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md), rule 7). A monitor on this host would go down with it.
+Tells an outside monitor (UptimeRobot) whether the owner-only services are up, without letting it reach them ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md), rule 7). A monitor on this host would go down with it, which is why this replaced Uptime Kuma.
 
 ```
 UptimeRobot → Cloudflare tunnel → status ──reads──▶ results ◀──writes── checker → services on the host loopback

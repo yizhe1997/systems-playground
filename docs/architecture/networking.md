@@ -22,8 +22,8 @@ How a request reaches an owner-only service, compared with a public one: [tailsc
 
 ```yaml
 labels:
-  - cloudflare.tunnel.hostname=${KUMA_SUBDOMAIN:-kuma}.${HOST:?HOST must be set}
-  - cloudflare.tunnel.port=3001        # the host port the service is published on
+  - cloudflare.tunnel.hostname=${S3_SUBDOMAIN:-s3}.${HOST:?HOST must be set}
+  - cloudflare.tunnel.port=8333        # the host port the service is published on
   - cloudflare.tunnel.block-paths=^/+metrics   # optional: answer 404 publicly for these paths
 ```
 
@@ -95,7 +95,6 @@ Every port a compose file publishes on the host. Check it before you pick a port
 
 | Host port | Service | Notes |
 |---|---|---|
-| 3001 | uptime-kuma | tunnel |
 | 3030 | observability: Grafana | Tailscale `grafana`; tunnel only if `GRAFANA_PUBLIC=true` |
 | 3080 | dsh | loopback, `DSH_PORT` |
 | 3100 | observability: Loki | |

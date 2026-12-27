@@ -91,7 +91,6 @@
         "axllent/mailpit",
         "grafana/mcp-grafana",
         "registry",
-        "louislam/uptime-kuma",
         "redis"
       ],
       "matchUpdateTypes": [

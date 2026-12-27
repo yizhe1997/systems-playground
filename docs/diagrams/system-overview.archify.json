@@ -7,7 +7,7 @@
 {"id":"cfedge","type":"cloud","label":"Cloudflare","sublabel":"DNS + tunnel edge"},
 {"id":"cloudflared","type":"backend","label":"cloudflared","sublabel":"Routes from compose labels","icon":"gateway","detail":"cloudflared-sync.sh reads cloudflare.tunnel.hostname/port labels every 30 s and writes the ingress rules and DNS records."},
 {"id":"sidecars","type":"security","label":"Tailscale sidecars","sublabel":"One tailnet device per service","icon":"lock","detail":"tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)."},
-{"id":"public","type":"backend","label":"Public services","sublabel":"Portfolio, Tradecraft, Kuma, S3 API, memory API","icon":"server"},
+{"id":"public","type":"backend","label":"Public services","sublabel":"Portfolio, Tradecraft, health, S3 API, memory API","icon":"server"},
 {"id":"private","type":"backend","label":"Owner-only services","sublabel":"dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI","icon":"server"},
 {"id":"openbao","type":"security","label":"OpenBao","sublabel":"Secrets, rotated weekly","icon":"key"},
 {"id":"registry","type":"database","label":"Registry","sublabel":"Images built by CI","icon":"bucket"},
