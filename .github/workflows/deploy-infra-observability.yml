@@ -51,8 +51,8 @@ jobs:
           # Keep the deployed copies of the bind-mounted configs (see the reload loop below), so the new
           # ones can be compared against them after the sync.
           PREV=$(mktemp -d)
-          for f in prometheus.yml prometheus-costs.yml loki-config.yaml promtail-config.yaml tempo.yaml; do
-            if [ -f "$TARGET/$f" ]; then cp "$TARGET/$f" "$PREV/"; fi
+          for f in prometheus.yml prometheus-costs.yml loki-config.yaml promtail-config.yaml tempo.yaml grafana/provisioning/datasources/datasources.yml; do
+            if [ -f "$TARGET/$f" ]; then mkdir -p "$PREV/$(dirname "$f")"; cp "$TARGET/$f" "$PREV/$f"; fi
           done
 
           echo "📦 Syncing observability compose + config (loki-config.yaml, promtail-config.yaml, prometheus.yml, grafana/provisioning)..."
@@ -83,8 +83,9 @@ jobs:
           # up -d does not recreate a container when only a bind-mounted config file changed, so a new
           # config would sit unread. For each file that changed (or is new on this host): Prometheus
           # reloads prometheus.yml on SIGHUP without restarting; the others only read their
-          # config at startup, so they are restarted. Grafana provisioning needs nothing: it rescans every 30s.
-          for pair in prometheus:prometheus.yml prometheus-costs:prometheus-costs.yml loki:loki-config.yaml promtail:promtail-config.yaml tempo:tempo.yaml; do
+          # config at startup, so they are restarted. Grafana rescans dashboards every 30s,
+          # but reads data sources only at startup.
+          for pair in prometheus:prometheus.yml prometheus-costs:prometheus-costs.yml loki:loki-config.yaml promtail:promtail-config.yaml tempo:tempo.yaml grafana:grafana/provisioning/datasources/datasources.yml; do
             svc="${pair%%:*}"; f="${pair#*:}"
             if cmp -s "$PREV/$f" "$TARGET/$f"; then continue; fi
             if [ "$svc" = prometheus ]; then
