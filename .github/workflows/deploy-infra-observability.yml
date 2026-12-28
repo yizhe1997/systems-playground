@@ -89,6 +89,12 @@ jobs:
             if cmp -s "$PREV/$f" "$TARGET/$f"; then continue; fi
             if [ "$svc" = prometheus ]; then
               echo "♻️ $f changed - reloading prometheus..."
+              # Wait first: a SIGHUP while it is still starting (up -d may have just recreated it) kills it.
+              for i in $(seq 1 30); do
+                curl -sf -o /dev/null http://127.0.0.1:9090/-/ready && break
+                [ "$i" = 30 ] && { echo "❌ prometheus not ready after 1 minute"; docker compose logs --tail 30 prometheus; exit 1; }
+                sleep 2
+              done
               docker kill -s HUP observability-prometheus > /dev/null
             else
               echo "♻️ $f changed - restarting $svc..."
