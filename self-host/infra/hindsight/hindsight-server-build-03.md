@@ -1,6 +1,6 @@
 # Hindsight server build 03
 
-> **Tested on 2026-12-27 and 28, not live yet.** [Build 02](hindsight-server-build-02.md) is still the live setup. What is left is [Switching Hindsight over](#switching-hindsight-over).
+> **Live since 2026-12-28.** It replaced [build 02](hindsight-server-build-02.md). The steps are under [Switching Hindsight over](#switching-hindsight-over).
 
 Build 03 adds a third GPU to [build 02](hindsight-server-build-02.md), an RTX 5060 Ti 16 GB, and splits the work in two:
 
@@ -35,7 +35,7 @@ The diagram's source is [hindsight-server-build-03.architecture.json](hindsight-
 | Qwen4-35B-A3B Q4_K_M | Split over both 3060s | **Split over the 5060 Ti and one 3060**. Same file |
 | Context | 64k shared by 2 slots (32k each) | **128k shared by 2 slots (64k each)** |
 | Decision model | none | **hs-decide-1-flash** on the second 3060, vLLM, port 8003, called through LiteLLM |
-| Search ranking | ms-marco-MiniLM-L-6-v2, CPU | **hs-decide**, with MiniLM as the backup |
+| Search ranking | hs-rerank-1, CPU (Hindsight 1.3.0's default) | **hs-decide**, with hs-rerank-1 as the backup |
 | Embedder | bge-small-en-v1.5, CPU | **hs-embed-1**, CPU |
 | RAM use | BF16 n-gram table (41 GB) plus up to 32 GiB of prompt cache | unchanged |
 | Engine | llama.cpp build 12992, CUDA 12.4 | the same llama.cpp, **rebuilt with CUDA 12.9** for the 5060 Ti |
@@ -125,7 +125,7 @@ System RAM is as in [build 02](hindsight-server-build-02.md#memory-budget): plan
 
 | Ranker | Embedder | Cases passed | SciFact nDCG@10 |
 |---|---|---|---|
-| MiniLM (build 02) | bge-small (build 02) | 6/19 | 0.887 |
+| MiniLM (the default in the tested commit) | bge-small (build 02) | 6/19 | 0.887 |
 | MiniLM | hs-embed-1 | 6/19 | 0.887 |
 | None (`rrf`) | bge-small | 5/19 | 0.599 |
 | hs-rerank-1 | bge-small | 7/19 | 0.912 |
@@ -138,7 +138,7 @@ System RAM is as in [build 02](hindsight-server-build-02.md#memory-budget): plan
 | **hs-decide, vLLM, 32k cap** | **hs-embed-1** | **18/19**, twice | 0.936 and 0.928 |
 | **The same on Hindsight 1.3.0** (the live version) | hs-embed-1 | **18/19** | 0.936 |
 | **The same through LiteLLM**, 5,000-token requests, on 1.3.0 | hs-embed-1 | **18/19** | 0.946 |
-| hs-decide unreachable, falling back to MiniLM, on 1.3.0 | hs-embed-1 | 7/19 | 0.915 |
+| hs-decide unreachable, falling back to hs-rerank-1, on 1.3.0 | hs-embed-1 | 7/19 | 0.915 |
 
 Except for the last two rows, these ran on the older commit the evals pin, not on 1.3.0.
 
@@ -179,9 +179,9 @@ Except for the last two rows, these ran on the older commit the evals pin, not o
 - **Two different cards can share one model.** llama.cpp gives each card whole layers, and `-ts` sets how many. The 5060 Ti adds about 4 GB for Qwen4, which went into the larger context.
 - **The second 3060 can sit in the slowest slot.** hs-decide is small and stays on one card, so little crosses the PCIe link.
 - **hs-decide ranks search because nothing else came close.** The best separate reranker passed 10/19. It stays on for consolidation, reflect and refresh too, where it saves time rather than mistakes.
-- **hs-embed-1 over Nemotron Embed.** They score about the same with hs-decide. hs-embed-1 runs on the CPU inside Hindsight, so search still works, with MiniLM ranking, when the AI box is off.
+- **hs-embed-1 over Nemotron Embed.** They score about the same with hs-decide. hs-embed-1 runs on the CPU inside Hindsight, so search still works, with hs-rerank-1 ranking, when the AI box is off.
 - **Both models go through LiteLLM.** Hindsight holds one key, limited to these two models, and never sees the AI box's own keys. The hub adds about 0.02 s per request.
-- **MiniLM stays as the backup.** If hs-decide is down, search falls back to it and gets worse instead of failing.
+- **hs-rerank-1 is the backup.** It is the default reranker in Hindsight 1.3.0, the live version. The older commit used for most tests defaults to MiniLM instead. If hs-decide is down, search falls back to it and gets worse instead of failing.
 - **Not Jev.** Hindsight publishes 19/19 for `systemone-jev-latest`, but that is TypeSafe's hosted model, so every search would send them memories.
 - **Still Q4, not 3-bit.** An [independent test](https://stealthmodels.com/quantized/qwen4-35b-a3b) puts the best 3-bit file (IQ3_S) 3.9 points below full precision on general intelligence, and Unsloth's large Q4 0.6 below. It didn't test this Q4_K_M. A smaller file mainly helps when Q4 doesn't fit, and here it does.
 - **Not NVFP4.** It is a 4-bit format that only RTX 50 cards run faster. Qwen4 in it is about 20 GB, too big for the 5060 Ti alone, and a 3060 would get no speedup. The community conversion in the same test lost 9.4 points.
@@ -328,7 +328,7 @@ To score it on the search test, with the server on port 8003:
 
 The answers matched in all 12 requests. A key without the model got a 403, the same key worked once the model was added, and no key got a 401.
 
-**LiteLLM takes at most 128 questions per request.** Hindsight asks one question per search candidate, so at 26,000 tokens per request its large searches went over. In the first full search test through the hub, LiteLLM rejected 55 requests with a 400 and MiniLM ranked those searches instead. Searches still returned results, so only the log showed it.
+**LiteLLM takes at most 128 questions per request.** Hindsight asks one question per search candidate, so at 26,000 tokens per request its large searches went over. In the first full search test through the hub, LiteLLM rejected 55 requests with a 400 and hs-rerank-1 ranked those searches instead. Searches still returned results, so only the log showed it.
 
 `HINDSIGHT_API_DECISION_MODEL_MAX_REQUEST_TOKENS=5000` fixes it. A question takes about 40 tokens even for an empty memory, so at most about 121 fit in one request. With that limit, all through the hub on 2026-12-28:
 
@@ -339,7 +339,7 @@ The answers matched in all 12 requests. A key without the model got a 403, the s
 | Reflect | 16/17 | 15/17 |
 | Page refresh | 17/20 | 17/20 |
 
-LiteLLM accepted all 2,895 requests from these tests, and no search fell back to MiniLM. The one-case differences are too small to mean anything.
+LiteLLM accepted all 2,895 requests from these tests, and no search fell back to hs-rerank-1. The one-case differences are too small to mean anything.
 
 LiteLLM's pass-through routes don't have the 128 limit, but neither fits. `/vllm` doesn't send hs-decide its key, and letting a normal key use a custom pass-through needs a LiteLLM Enterprise licence.
 
@@ -419,7 +419,7 @@ The scores are under [Results](#results).
 
 ## Switching Hindsight over
 
-**Still to do**, in order. Both service files were started on the AI box on 2026-12-28 as temporary user services, on localhost, and worked. `<user>` is the account on the AI box.
+**Done on 2026-12-28**, in this order. Both service files were started on the AI box on 2026-12-28 as temporary user services, on localhost, and worked. `<user>` is the account on the AI box.
 
 **1. Update the Qwen4 service** (AI box, needs sudo). This drop-in replaces build 02's command and keeps `vision.conf`:
 
@@ -539,10 +539,12 @@ docker exec hindsight-hindsight-1 hindsight-admin reembed --all-schemas --finish
 
 **8. Check it end to end.** Hindsight tests its models when it starts, so check its log for errors first. Then turn the clients back on, check one save and one search, and check that LiteLLM's log shows calls to `hs-decide-1-flash` answered with 200. Hindsight's log should have no `ranking with the fallback reranker` lines: a search that fell back still looks normal.
 
+On 2026-12-28 the re-embed of 17,893 memories took about 4 minutes. One save and two searches on the live bank then worked: LiteLLM's log showed 28 hs-decide calls, all 200, and there were no fallbacks.
+
 ## Rolling back to build 02
 
 - **Qwen4:** delete `build03.conf`, which brings back build 02's binary and flags, and set `CUDA_VISIBLE_DEVICES` to the two 3060s' UUIDs. The old binary is untouched in `build/`. **Build 02's exact flags ran out of memory on driver 620** (2026-12-28); it ran with `-c 49152`, 24k per request, with 160 MiB free on the tighter card. Stop hs-decide first, since Qwen4 needs both 3060s to itself.
-- **Search ranking:** remove the two `RECALL_DECISION_MODEL` lines and redeploy. MiniLM takes over again.
+- **Search ranking:** remove the two `RECALL_DECISION_MODEL` lines and redeploy. hs-rerank-1 takes over again.
 - **Decision model:** also delete the four OpenBao variables. Empty values don't turn it off. The model can stay in LiteLLM.
 - **Embedder:** restore the database backup, or re-embed with the old model.
 

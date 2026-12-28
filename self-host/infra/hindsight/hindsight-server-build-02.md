@@ -426,6 +426,6 @@ Build 01's models and llama.cpp build were removed on 2026-12-13. Going back mea
 
 ## Next
 
-- **The third GPU, hs-decide and the recall test** are in [build 03](hindsight-server-build-03.md), tested but not live yet.
+- **The third GPU, hs-decide and the recall test** are in [build 03](hindsight-server-build-03.md), live since 2026-12-28.
 - **More Strata testing.** Run a full two-pass eval, then compare its speed with llama.cpp on the same `speedtest.py` prompt. The Balanced build is also worth a run: it is smaller, and probably faster, but still one slot.
 - **Build 00/01 workarounds.** With 32k per slot, try a larger `CONSOLIDATION_LLM_BATCH_SIZE`, retain concurrency 2, and page refresh after consolidation instead of daily.
