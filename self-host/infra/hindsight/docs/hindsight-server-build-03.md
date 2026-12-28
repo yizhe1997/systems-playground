@@ -552,7 +552,6 @@ This needs [build 02's](hindsight-server-build-02.md) llama.cpp build in `~/llam
 
 ## Next
 
-- **Raise the context size in LiteLLM.** The one on the model's entry was set for 32k per request, and Qwen4 now has 64k. It only matters for other clients that read it.
 - **Unsloth's UD-Q4_K_XL** is the larger Q4 file that held up in the independent test. It needs 24.3 GB at 128k with a 4-bit KV cache, before the MTP head, so it would be tight. It hasn't been compared with this Q4_K_M, so it is an experiment, not an upgrade.
 - **Check the temperatures and the power supply.** Neither the temperatures with three cards under load nor the supply's wattage has been recorded.
 - **Consolidation scores** moved between 2026-12-13 and 2026-12-28 on the same setup. Two cases are explained by the grader; the rest isn't.

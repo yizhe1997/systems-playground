@@ -39,8 +39,11 @@ services:
     # Needed to scrape the portfolio-backend job in prometheus.yml, which lives in a separate
     # Compose project reachable only via a host-published port - see the tempo service comment
     # below for why this repo uses host.docker.internal rather than a shared Docker network.
+    # ai-server: the GPU machine on the LAN, scraped for hardware metrics. Unset, those two targets are
+    # just down.
     extra_hosts:
       - "host.docker.internal:host-gateway"
+      - "ai-server:${AI_SERVER_HOST:-127.0.0.1}"
     restart: unless-stopped
 
   # Distributed tracing backend (Phase 2 - see README). Runs in monolithic/single-binary mode,

@@ -71,6 +71,8 @@ jobs:
             printf "GRAFANA_PUBLIC=true\nHOST=%s\n" "$HOST" >> "$ENV_FILE.tmp"
             if [ -n "${GRAFANA_SUBDOMAIN:-}" ]; then printf "GRAFANA_SUBDOMAIN=%s\n" "$GRAFANA_SUBDOMAIN" >> "$ENV_FILE.tmp"; fi
           fi
+          # From OpenBao, optional. Persisted too, so a boot keeps scraping the AI server.
+          if [ -n "${AI_SERVER_HOST:-}" ]; then printf "AI_SERVER_HOST=%s\n" "$AI_SERVER_HOST" >> "$ENV_FILE.tmp"; fi
           cat "$ENV_FILE.tmp" > "$ENV_FILE"
           rm -f "$ENV_FILE.tmp"
 

@@ -28,3 +28,13 @@ scrape_configs:
   - job_name: hindsight
     static_configs:
       - targets: ["host.docker.internal:8888"]
+
+  # The AI server's hardware (README.md#ai-server-hardware). "ai-server" is an extra_hosts entry in
+  # docker-compose.yml, so its address stays out of the repo.
+  - job_name: ai-server-node
+    static_configs:
+      - targets: ["ai-server:9100"]
+
+  - job_name: ai-server-gpu
+    static_configs:
+      - targets: ["ai-server:9835"]

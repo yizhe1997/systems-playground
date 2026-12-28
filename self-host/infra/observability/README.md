@@ -12,7 +12,7 @@ Seven services. Loki/Prometheus/cAdvisor/node-exporter/Grafana are all on this p
 |---|---|---|
 | **Loki** | Log aggregation backend, filesystem storage, 14-day retention (matches this repo's existing `BACKUP_RETENTION_DAYS` default elsewhere) | `3100` |
 | **Promtail** | Ships every container's Docker logs to Loki via Docker service discovery (`/var/run/docker.sock`, read-only) — no per-service config needed, new containers are picked up automatically | not exposed (Loki-push only) |
-| **Prometheus** | Scrapes and stores metrics from cAdvisor + node-exporter + the portfolio backend's `/metrics` | `9090` |
+| **Prometheus** | Scrapes and stores metrics from cAdvisor + node-exporter + the portfolio backend's and Hindsight's `/metrics` + the [AI server's hardware](#ai-server-hardware) | `9090` |
 | **cAdvisor** | Per-container resource metrics (CPU/memory/network/disk) for every container on the host | `8082` (has its own basic web UI) — not `8080`, its own default: this host's Cloudflare Tunnel already routes an unrelated project to `localhost:8080` |
 | **node-exporter** | Host-level metrics (CPU/memory/disk/network of the host itself, not just containers). Runs with `pid: host` — a standard, documented requirement for this exporter to read accurate host process/network state, not a custom elevated-privilege choice for this repo | not exposed (Prometheus-scrape only) |
 | **Tempo** | Distributed tracing backend, single-binary mode, local filesystem storage, 14-day retention. Receives OTLP traces from the portfolio backend/frontend | `4317` (OTLP gRPC), `4318` (OTLP HTTP) - query API (3200) is internal-only, reached by Grafana over this project's Docker network, not published to the host |
@@ -20,14 +20,47 @@ Seven services. Loki/Prometheus/cAdvisor/node-exporter/Grafana are all on this p
 
 ## One-time manual setup
 
-Grafana ships with both datasources pre-wired (provisioned from `grafana/provisioning/`), but no dashboards — importing them is a two-minute manual step, same category as `cloudflared tunnel login` elsewhere in this repo (genuinely one-time, not worth scripting):
+Grafana ships with both datasources pre-wired (provisioned from `grafana/provisioning/`), but not every dashboard — importing the rest is a two-minute manual step, same category as `cloudflared tunnel login` elsewhere in this repo (genuinely one-time, not worth scripting):
 
 1. Log into Grafana (`http://localhost:3030` on the host, or `https://grafana.<tailnet>.ts.net` from your other devices through the `ts-grafana` sidecar, [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md); also `https://grafana.<HOST>` if the repo variable `GRAFANA_PUBLIC=true`), `admin` / the current `GRAFANA_ADMIN_PASSWORD` in OpenBao. It changes every Sunday 01:00 UTC ([rotation](../openbao/README.md#rotation)), and every deploy sets Grafana's admin password back to the OpenBao value, so a password changed in Grafana's UI does not last.
-2. **Dashboards → New → Import**, enter dashboard ID `1860` (Node Exporter Full) — covers host-level CPU/memory/disk/network.
-3. Repeat with dashboard ID `14282` (cAdvisor / Docker Container & Host Metrics) — covers per-container resource usage.
-4. For logs: **Explore** → select the **Loki** datasource → query `{container=~".+"}` to confirm logs are flowing, then build/save a dashboard panel as needed.
+2. **Dashboards → New → Import**, enter dashboard ID `14282` (cAdvisor / Docker Container & Host Metrics) — covers per-container resource usage.
+3. For logs: **Explore** → select the **Loki** datasource → query `{container=~".+"}` to confirm logs are flowing, then build/save a dashboard panel as needed.
 
-The three Hindsight dashboards (API Service, LLM Metrics, Operations) are the exception: they are provisioned from `grafana/provisioning/dashboards/hindsight-*.json`, copied unchanged from [vectorize-io/hindsight `monitoring/grafana/dashboards`](https://github.com/vectorize-io/hindsight/tree/main/monitoring/grafana/dashboards). Re-copy them when bumping Hindsight's pinned version. Hindsight is scraped as job `hindsight` and sends traces to Tempo over OTLP HTTP (`4318`).
+These dashboards are provisioned, so they need no import:
+
+- **Node Exporter Full**: CPU, memory, disk and network of this host and the AI server. Pick the machine with the `job` menu. From [grafana.com 1860](https://grafana.com/grafana/dashboards/1860), revision 46.
+- **Nvidia GPU Overview** and **Nvidia GPU Metrics**: the AI server's cards, side by side and one at a time. From [nvidia_gpu_exporter v2.2.0](https://github.com/utkuozdemir/nvidia_gpu_exporter/tree/v2.2.0/docs/grafana).
+- **Hindsight API Service, LLM Metrics and Operations**, described next.
+
+The Hindsight dashboards are provisioned from `grafana/provisioning/dashboards/hindsight-*.json`, copied unchanged from [vectorize-io/hindsight `monitoring/grafana/dashboards`](https://github.com/vectorize-io/hindsight/tree/main/monitoring/grafana/dashboards). Re-copy them when bumping Hindsight's pinned version. Hindsight is scraped as job `hindsight` and sends traces to Tempo over OTLP HTTP (`4318`).
+
+## AI server hardware
+
+Prometheus also reads two exporters on the [AI server](../hindsight/docs/hindsight-server-build-03.md), over the LAN:
+
+| Exporter | Port | What it reports |
+|---|---|---|
+| [nvidia_gpu_exporter](https://github.com/utkuozdemir/nvidia_gpu_exporter) | `9835` | Per card: temperature, power, fan, memory, use and throttling |
+| `prometheus-node-exporter`, from Ubuntu | `9100` | CPU temperature and use, memory, disk and network |
+
+Install both on the AI server:
+
+```bash
+sudo apt install --no-install-recommends prometheus-node-exporter
+cd "$(mktemp -d)"
+base=https://github.com/utkuozdemir/nvidia_gpu_exporter/releases/download/v2.2.0
+curl -fLO "$base/nvidia-gpu-exporter_2.2.0_linux_amd64.deb"
+curl -fLO "$base/checksums.txt"
+sha256sum --ignore-missing -c checksums.txt && sudo apt install ./nvidia-gpu-exporter_2.2.0_linux_amd64.deb
+```
+
+Neither has a password, so let only the host that runs Prometheus reach them:
+
+```bash
+sudo ufw allow from <PROMETHEUS_HOST> to any port 9100,9835 proto tcp
+```
+
+Then set `AI_SERVER_HOST` in OpenBao (`secret/infra`) to the AI server's LAN address and redeploy. Prometheus's targets page (`http://localhost:9090/targets`) should show `ai-server-node` and `ai-server-gpu` as up.
 
 ## Phase 2
 
