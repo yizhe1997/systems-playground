@@ -1,0 +1,36 @@
+# Splits the NucBox's measured processor power between apps, by processor time used, for the Systems Playground
+# Cost dashboard. All of the power is split, idle power included.
+groups:
+  - name: nucbox
+    interval: 1m
+    rules:
+      # Nothing, rather than zero, when the Windows task has stopped writing its file.
+      - record: nucbox:power_watts
+        expr: |
+          rate(nucbox_energy_joules_total[5m])
+          and on() (time() - node_textfile_mtime_seconds{file=~".*nucbox.prom"} < 300)
+      # Containers by Compose project, then what is left of WSL, then what is left of Windows.
+      - record: nucbox:app_cores
+        expr: |
+          sum by (app) (
+            label_replace(
+              label_replace(rate(container_cpu_usage_seconds_total{name!=""}[5m]), "app", "other containers", "", ""),
+              "app", "$1", "container_label_com_docker_compose_project", "(.+)"
+            )
+          )
+      - record: nucbox:app_cores
+        expr: |
+          clamp_min(
+            sum(rate(node_cpu_seconds_total{job="node-exporter", mode!~"idle|iowait|steal"}[5m]))
+            - sum(rate(container_cpu_usage_seconds_total{name!=""}[5m])), 0)
+        labels:
+          app: Ubuntu and Docker
+      - record: nucbox:app_cores
+        expr: |
+          clamp_min(
+            sum(rate(nucbox_cpu_busy_seconds_total[5m]))
+            - sum(rate(node_cpu_seconds_total{job="node-exporter", mode!~"idle|iowait|steal"}[5m])), 0)
+        labels:
+          app: Windows and desktop apps
+      - record: nucbox:app_power_watts
+        expr: nucbox:app_cores / scalar(sum(nucbox:app_cores)) * on() group_left() sum(nucbox:power_watts)

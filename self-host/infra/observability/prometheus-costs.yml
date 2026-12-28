@@ -1,4 +1,4 @@
-# The numbers behind the AI server cost dashboard, copied once a minute from the main Prometheus and kept
+# The numbers behind the Systems Playground Cost dashboard, copied once a minute from the main Prometheus and kept
 # for 13 months (docker-compose.yml). Keep this list short: that is what makes the long history cheap.
 global:
   scrape_interval: 1m
@@ -10,6 +10,7 @@ scrape_configs:
     params:
       match[]:
         - '{__name__=~"nvidia_smi_(energy_joules_total|power_draw_watts|temperature_gpu|utilization_gpu_ratio|gpu_info)"}'
+        - '{__name__=~"nucbox_energy_joules_total|nucbox:(power_watts|app_power_watts)"}'
         - '{__name__=~"hindsight_llm_tokens_(input|output)_tokens_total"}'
     static_configs:
       - targets: ["prometheus:9090"]

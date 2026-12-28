@@ -1,8 +1,7 @@
 {
-  "uid": "ai-server-cost",
-  "title": "AI Server Cost",
+  "uid": "systems-playground-cost",
+  "title": "Systems Playground Cost",
   "tags": [
-    "ai-server",
     "cost"
   ],
   "schemaVersion": 41,
@@ -38,7 +37,7 @@
       },
       {
         "name": "rest",
-        "label": "Rest of the PC (W)",
+        "label": "AI server: rest of the PC (W)",
         "type": "textbox",
         "query": "60",
         "current": {
@@ -54,6 +53,25 @@
         ],
         "description": "Everything except the cards: processor, board, fans and power supply losses. A guess until it is measured.",
         "hide": 0
+      },
+      {
+        "name": "nucrest",
+        "label": "NucBox: rest of the PC (W)",
+        "type": "textbox",
+        "query": "15",
+        "current": {
+          "text": "15",
+          "value": "15"
+        },
+        "options": [
+          {
+            "text": "15",
+            "value": "15",
+            "selected": true
+          }
+        ],
+        "description": "Everything except the processor: memory, SSD, fan and charger losses. A guess until it is measured.",
+        "hide": 0
       }
     ]
   },
@@ -64,7 +82,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Cost",
+      "title": "Cost of both machines (whole PCs, estimate)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -87,7 +105,7 @@
         "x": 0,
         "y": 1,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -96,8 +114,8 @@
             "type": "prometheus",
             "uid": "prometheus-costs"
           },
-          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6",
-          "legendFormat": "Cards (measured)",
+          "expr": "($price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60) or vector(0)) + ($price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60) or vector(0))",
+          "legendFormat": "Both",
           "instant": true,
           "range": false
         },
@@ -108,7 +126,18 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60)",
-          "legendFormat": "Whole PC (estimate)",
+          "legendFormat": "AI server",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60)",
+          "legendFormat": "NucBox",
           "instant": true,
           "range": false
         }
@@ -153,7 +182,7 @@
         "x": 6,
         "y": 1,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -162,8 +191,8 @@
             "type": "prometheus",
             "uid": "prometheus-costs"
           },
-          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[7d])) / 3.6e6",
-          "legendFormat": "Cards (measured)",
+          "expr": "($price * (sum(increase(nvidia_smi_energy_joules_total[7d])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m]) / 60) or vector(0)) + ($price * (sum(increase(nucbox_energy_joules_total[7d])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[7d:1m]) / 60) or vector(0))",
+          "legendFormat": "Both",
           "instant": true,
           "range": false
         },
@@ -174,7 +203,18 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[7d])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m]) / 60)",
-          "legendFormat": "Whole PC (estimate)",
+          "legendFormat": "AI server",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nucbox_energy_joules_total[7d])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[7d:1m]) / 60)",
+          "legendFormat": "NucBox",
           "instant": true,
           "range": false
         }
@@ -218,7 +258,7 @@
         "x": 12,
         "y": 1,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -227,8 +267,8 @@
             "type": "prometheus",
             "uid": "prometheus-costs"
           },
-          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6",
-          "legendFormat": "Cards (measured)",
+          "expr": "($price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60) or vector(0)) + ($price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60) or vector(0))",
+          "legendFormat": "Both",
           "instant": true,
           "range": false
         },
@@ -239,7 +279,18 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60)",
-          "legendFormat": "Whole PC (estimate)",
+          "legendFormat": "AI server",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60)",
+          "legendFormat": "NucBox",
           "instant": true,
           "range": false
         }
@@ -274,7 +325,7 @@
       "id": 5,
       "type": "stat",
       "title": "30 days at this pace",
-      "description": "The average power of the last 7 days, for 30 days with the server on all the time.",
+      "description": "The average power of the last 7 days, for 30 days with both machines on all the time.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-costs"
@@ -283,7 +334,7 @@
         "x": 18,
         "y": 1,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -292,8 +343,8 @@
             "type": "prometheus",
             "uid": "prometheus-costs"
           },
-          "expr": "$price * 0.72 * avg_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m])",
-          "legendFormat": "Cards (measured)",
+          "expr": "($price * 0.72 * (avg_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m]) + $rest) or vector(0)) + ($price * 0.72 * (avg_over_time(sum(nucbox:power_watts)[7d:1m]) + $nucrest) or vector(0))",
+          "legendFormat": "Both",
           "instant": true,
           "range": false
         },
@@ -304,7 +355,18 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * 0.72 * (avg_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m]) + $rest)",
-          "legendFormat": "Whole PC (estimate)",
+          "legendFormat": "AI server",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * 0.72 * (avg_over_time(sum(nucbox:power_watts)[7d:1m]) + $nucrest)",
+          "legendFormat": "NucBox",
           "instant": true,
           "range": false
         }
@@ -342,7 +404,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 7,
         "w": 24,
         "h": 1
       },
@@ -351,7 +413,7 @@
     {
       "id": 7,
       "type": "stat",
-      "title": "Power",
+      "title": "Power (whole PCs, estimate)",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -359,9 +421,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 8,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -370,8 +432,8 @@
             "type": "prometheus",
             "uid": "prometheus-costs"
           },
-          "expr": "sum(nvidia_smi_power_draw_watts)",
-          "legendFormat": "Cards (measured)",
+          "expr": "(sum(nvidia_smi_power_draw_watts) + $rest or vector(0)) + (sum(nucbox:power_watts) + $nucrest or vector(0))",
+          "legendFormat": "Both",
           "instant": true,
           "range": false
         },
@@ -382,7 +444,18 @@
             "uid": "prometheus-costs"
           },
           "expr": "sum(nvidia_smi_power_draw_watts) + $rest",
-          "legendFormat": "Whole PC (estimate)",
+          "legendFormat": "AI server",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "sum(nucbox:power_watts) + $nucrest",
+          "legendFormat": "NucBox",
           "instant": true,
           "range": false
         }
@@ -416,7 +489,7 @@
     {
       "id": 8,
       "type": "stat",
-      "title": "Cost per hour",
+      "title": "Cost per hour (whole PCs, estimate)",
       "description": "If the power stays where it is now.",
       "datasource": {
         "type": "prometheus",
@@ -424,9 +497,9 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 7,
+        "y": 8,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -435,8 +508,8 @@
             "type": "prometheus",
             "uid": "prometheus-costs"
           },
-          "expr": "$price * sum(nvidia_smi_power_draw_watts) / 1000",
-          "legendFormat": "Cards (measured)",
+          "expr": "($price * (sum(nvidia_smi_power_draw_watts) + $rest) / 1000 or vector(0)) + ($price * (sum(nucbox:power_watts) + $nucrest) / 1000 or vector(0))",
+          "legendFormat": "Both",
           "instant": true,
           "range": false
         },
@@ -447,7 +520,18 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * (sum(nvidia_smi_power_draw_watts) + $rest) / 1000",
-          "legendFormat": "Whole PC (estimate)",
+          "legendFormat": "AI server",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(nucbox:power_watts) + $nucrest) / 1000",
+          "legendFormat": "NucBox",
           "instant": true,
           "range": false
         }
@@ -481,7 +565,7 @@
     {
       "id": 9,
       "type": "bargauge",
-      "title": "Temperature",
+      "title": "AI server card temperature",
       "description": "The RTX 3060s slow themselves down at 95 °C.",
       "datasource": {
         "type": "prometheus",
@@ -489,9 +573,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 7,
+        "y": 8,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -550,7 +634,7 @@
     {
       "id": 10,
       "type": "bargauge",
-      "title": "Use",
+      "title": "AI server card use",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -558,9 +642,9 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 7,
+        "y": 8,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       "targets": [
         {
@@ -603,11 +687,11 @@
     {
       "id": 11,
       "type": "row",
-      "title": "Where it goes (selected period, cards only unless noted)",
+      "title": "NucBox (selected period)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 14,
         "w": 24,
         "h": 1
       },
@@ -615,8 +699,8 @@
     },
     {
       "id": 12,
-      "type": "bargauge",
-      "title": "Cost per card",
+      "type": "stat",
+      "title": "Cost",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -624,8 +708,268 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 15,
         "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6",
+          "legendFormat": "Processor (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Hosting vs desktop",
+      "description": "Hosting is every container plus Ubuntu and Docker. Desktop is everything else in Windows, such as a browser.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "scalar($price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60)) * sum(sum_over_time(nucbox:app_power_watts{app!=\"Windows and desktop apps\"}[$__range])) / scalar(sum(sum_over_time(nucbox:app_power_watts[$__range])))",
+          "legendFormat": "Hosting",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "scalar($price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60)) * sum(sum_over_time(nucbox:app_power_watts{app=\"Windows and desktop apps\"}[$__range])) / scalar(sum(sum_over_time(nucbox:app_power_watts[$__range])))",
+          "legendFormat": "Desktop",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 14,
+      "type": "bargauge",
+      "title": "Cost per app (estimate)",
+      "description": "The whole PC's cost, split by processor time used. An app's share includes its part of the idle power.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 15,
+        "w": 16,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "sort_desc(scalar($price * (sum(increase(nucbox_energy_joules_total[$__range])) / 3.6e6 + $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[$__range:1m]) / 60)) * sum by (app) (sum_over_time(nucbox:app_power_watts[$__range])) / scalar(sum(sum_over_time(nucbox:app_power_watts[$__range]))))",
+          "legendFormat": "{{app}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "AI server (selected period)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Cost",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 17,
+      "type": "bargauge",
+      "title": "Cost per card",
+      "description": "Cards only.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 30,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -666,18 +1010,18 @@
       }
     },
     {
-      "id": 13,
+      "id": 18,
       "type": "bargauge",
       "title": "Idle vs working",
-      "description": "Idle: no card is in use, so this is the price of keeping the models loaded. Judged once a minute.",
+      "description": "Cards only. Idle: no card is in use, so this is the price of keeping the models loaded. Judged once a minute.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-costs"
       },
       "gridPos": {
-        "x": 8,
-        "y": 13,
-        "w": 8,
+        "x": 12,
+        "y": 30,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -729,7 +1073,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 19,
       "type": "stat",
       "title": "Cost per million tokens",
       "description": "Cost divided by the tokens Hindsight read and wrote. Other LiteLLM clients are not counted, and idle time is included.",
@@ -738,9 +1082,9 @@
         "uid": "prometheus-costs"
       },
       "gridPos": {
-        "x": 16,
-        "y": 13,
-        "w": 8,
+        "x": 18,
+        "y": 30,
+        "w": 6,
         "h": 6
       },
       "targets": [
@@ -795,20 +1139,20 @@
       }
     },
     {
-      "id": 15,
+      "id": 20,
       "type": "row",
       "title": "Over time",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 36,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 16,
+      "id": 21,
       "type": "timeseries",
       "title": "Cost per day",
       "description": "Each bar is one day. The last one is today so far.",
@@ -818,7 +1162,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 37,
         "w": 24,
         "h": 8
       },
@@ -830,7 +1174,7 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[1d] offset -1d)) / 3.6e6",
-          "legendFormat": "Cards (measured)",
+          "legendFormat": "AI server: cards (measured)",
           "range": true,
           "interval": "1d"
         },
@@ -841,7 +1185,29 @@
             "uid": "prometheus-costs"
           },
           "expr": "$price * $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[1d:1m] offset -1d) / 60",
-          "legendFormat": "Rest of the PC (estimate)",
+          "legendFormat": "AI server: rest (estimate)",
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nucbox_energy_joules_total[1d] offset -1d)) / 3.6e6",
+          "legendFormat": "NucBox: processor (measured)",
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * $nucrest / 1000 * count_over_time(sum(nucbox:power_watts)[1d:1m] offset -1d) / 60",
+          "legendFormat": "NucBox: rest (estimate)",
           "range": true,
           "interval": "1d"
         }
@@ -879,9 +1245,9 @@
       }
     },
     {
-      "id": 17,
+      "id": 22,
       "type": "timeseries",
-      "title": "Power per card",
+      "title": "NucBox processor power per app",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -889,9 +1255,68 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 45,
         "w": 12,
-        "h": 8
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "sum by (app) (avg_over_time(nucbox:app_power_watts[$__rate_interval]))",
+          "legendFormat": "{{app}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 25,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "decimals": 1,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "24h"
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "AI server power per card",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 9
       },
       "targets": [
         {
@@ -938,19 +1363,19 @@
       "timeFrom": "24h"
     },
     {
-      "id": 18,
+      "id": 24,
       "type": "timeseries",
-      "title": "Temperature per card",
+      "title": "AI server card temperature",
       "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-costs"
       },
       "gridPos": {
-        "x": 12,
-        "y": 28,
-        "w": 12,
-        "h": 8
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 7
       },
       "targets": [
         {
@@ -971,12 +1396,12 @@
             "mode": "palette-classic",
             "fixedColor": "blue"
           },
-          "decimals": 0,
           "custom": {
             "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 0
-          }
+            "fillOpacity": 0,
+            "lineWidth": 1
+          },
+          "decimals": 0
         },
         "overrides": []
       },

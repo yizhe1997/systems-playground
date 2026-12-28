@@ -31,7 +31,7 @@ These dashboards are provisioned, so they need no import:
 - **Node Exporter Full**: CPU, memory, disk and network of this host and the AI server. Pick the machine with the `job` menu. From [grafana.com 1860](https://grafana.com/grafana/dashboards/1860), revision 46.
 - **Nvidia GPU Overview** and **Nvidia GPU Metrics**: the AI server's cards, side by side and one at a time. From [nvidia_gpu_exporter v2.2.0](https://github.com/utkuozdemir/nvidia_gpu_exporter/tree/v2.2.0/docs/grafana).
 - **Hindsight API Service, LLM Metrics and Operations**, described next.
-- **AI Server Cost**: what the AI server costs to run, [described below](#ai-server-cost).
+- **Systems Playground Cost**: what this host and the AI server cost to run, [described below](#systems-playground-cost).
 
 The Hindsight dashboards are provisioned from `grafana/provisioning/dashboards/hindsight-*.json`, copied unchanged from [vectorize-io/hindsight `monitoring/grafana/dashboards`](https://github.com/vectorize-io/hindsight/tree/main/monitoring/grafana/dashboards). Re-copy them when bumping Hindsight's pinned version. Hindsight is scraped as job `hindsight` and sends traces to Tempo over OTLP HTTP (`4318`).
 
@@ -63,20 +63,35 @@ sudo ufw allow from <PROMETHEUS_HOST> to any port 9100,9835 proto tcp
 
 Then set `AI_SERVER_HOST` in OpenBao (`secret/infra`) to the AI server's LAN address and redeploy. Prometheus's targets page (`http://localhost:9090/targets`) should show `ai-server-node` and `ai-server-gpu` as up.
 
-## AI server cost
+## Systems playground cost
 
-The **AI Server Cost** dashboard turns the cards' energy counters into ringgit: today, the last 7 days, any period you pick, per day, per card, idle against working, and per million Hindsight tokens.
+The **Systems Playground Cost** dashboard turns power into ringgit for both machines: this host (a GMKtec NucBox K6) and the [AI server](#ai-server-hardware). It shows today, the last 7 days, any period you pick and each day, then splits the NucBox by app and the AI server by card.
 
-Two boxes at the top set the assumptions. A change there lasts for that visit; to change the default, edit `ai-server-cost.json`.
+Three boxes at the top set the assumptions. A change there lasts for that visit; to change a default, edit `systems-playground-cost.json`.
 
 | Box | Default | What it is |
 |---|---|---|
 | Price per kWh (RM) | `0.4443` | TNB's domestic rate up to 1,500 kWh a month: energy 27.03 + capacity 4.55 + network 12.85 sen. Leaves out the RM10 retail charge, the monthly fuel adjustment (AFA), tax and rebates |
-| Rest of the PC (W) | `60` | Processor, board, fans and power supply losses. The server can't measure these, so this is a guess; a smart plug with energy monitoring would give the real figure |
+| AI server: rest of the PC (W) | `60` | Processor, board, fans and power supply losses |
+| NucBox: rest of the PC (W) | `15` | Memory, SSD, fan and charger losses |
 
-**Cards (measured)** uses only the counters. **Whole PC (estimate)** adds the second box for every minute the server was on.
+The two "rest" values are guesses; a smart plug with energy monitoring would give the real figures. **Measured** numbers use only the machines' own energy counters. **Whole PC (estimate)** adds the matching box for every minute the machine was on.
 
-The history comes from `prometheus-costs`, a second small Prometheus that copies about 50 series from the main one every minute (`prometheus-costs.yml`) and keeps them for 13 months, in roughly 100 MB. Keeping everything in the main Prometheus that long would take about 96 GB.
+**Cost per app** splits the NucBox's whole cost by processor time: containers by Compose project, then the rest of WSL as *Ubuntu and Docker*, then everything else as *Windows and desktop apps* (`prometheus-rules.yml`). Idle power is shared out the same way, so on a quiet night the apps carry nearly all of it. The built-in graphics draw from the same meter but aren't counted as processor time.
+
+The history comes from `prometheus-costs`, a second small Prometheus that copies about 70 series from the main one every minute (`prometheus-costs.yml`) and keeps them for 13 months, in roughly 120 MB. Keeping everything in the main Prometheus that long would take about 96 GB.
+
+### NucBox power meter
+
+WSL can't see the processor's power meter, so a small script reads it in Windows (`nucbox-power.ps1`). A scheduled task runs it once a minute and writes the energy and processor time to `C:\ProgramData\nucbox-power\nucbox.prom`, which `node-exporter` picks up through `/mnt/c`. Nothing listens on the network.
+
+Install or update it from the repo's root. Windows asks for administrator rights, and the new window should end with `Installed and working`:
+
+```powershell
+Start-Process powershell -Verb RunAs -ArgumentList "-NoExit -ExecutionPolicy Bypass -File `"$PWD\self-host\infra\observability\nucbox-power.ps1`" -Install"
+```
+
+If the task stops, the NucBox's power goes blank on the dashboard instead of dropping to zero. A ready-made exporter such as windows_exporter won't run here: it is self-signed, and Smart App Control blocks it.
 
 ## Phase 2
 

@@ -33,6 +33,7 @@ services:
       - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus-rules.yml:/etc/prometheus/prometheus-rules.yml:ro
       - prometheus_data:/prometheus
     ports:
       - "9090:9090"
@@ -117,6 +118,8 @@ services:
     container_name: observability-node-exporter
     command:
       - --path.rootfs=/host
+      # The NucBox's power readings, written on the Windows side by nucbox-power.ps1.
+      - --collector.textfile.directory=/host/mnt/c/ProgramData/nucbox-power
     volumes:
       - /:/host:ro
     pid: host
