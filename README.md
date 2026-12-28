@@ -1,6 +1,6 @@
 # Systems Playground
 
-Chin Yi Zhe's self-hosted platform: one home server running a personal site, a trading journal and the tools behind them (secrets, storage, monitoring, design, automation and AI agents). It is all defined in this repo and deployed by GitHub Actions on every push to `main`.
+A self-hosted platform for running my own apps and the infrastructure behind them. Everything it runs is defined in this repo.
 
 <a href="docs/diagrams/system-overview.html">
   <img src="docs/diagrams/system-overview.svg" alt="System overview of the Systems Playground host." width="900" />
@@ -8,16 +8,14 @@ Chin Yi Zhe's self-hosted platform: one home server running a personal site, a t
 
 ## What's inside
 
-| | |
-|---|---|
-| **Apps** | [Portfolio](self-host/apps/portfolio/) (public site and CMS, Go + Next.js) · [Tradecraft](self-host/apps/tradecraft/) (trading journal with an MCP endpoint, Go + Next.js + Postgres) |
-| **Infra** | [OpenBao](self-host/infra/openbao/) secrets · [registry](self-host/infra/registry/) · [SeaweedFS](self-host/infra/seaweedfs/) S3 · [observability](self-host/infra/observability/) (Grafana, Loki, Prometheus, Tempo) · [health proxy](self-host/infra/health-proxy/) for UptimeRobot · [Penpot](self-host/infra/penpot/) · [n8n](self-host/infra/n8n/) · [Hindsight](self-host/infra/hindsight/) agent memory · [LiteLLM](self-host/infra/litellm/) MCP hub · [dsh](self-host/infra/dsh/) isolated agent harness |
-| **Host** | WSL2 Ubuntu with native Docker Engine, booted by systemd. No open ports: public services go through a Cloudflare tunnel, owner-only ones through Tailscale. |
-| **Delivery** | One workflow per stack on a self-hosted runner. Secrets come from [OpenBao](self-host/infra/openbao/) at deploy time ([ADR 007](docs/adrs/007-openbao-instead-of-infisical.md)). Renovate opens PRs for version updates. Nightly backups per layer. |
+- **[Apps](self-host/apps/)**: independent applications. Each one uses the shared infra and nothing from another app.
+- **[Infra](self-host/infra/)**: the services everything else shares, such as secrets, storage, monitoring and agent tooling.
+
+Each folder's README lists the current services.
 
 ## Docs
 
-Start with the **[system overview](docs/architecture/overview.md)**. Each service's own setup is in the README in its folder (linked above).
+Start with the **[system overview](docs/architecture/overview.md)** for how it all works. Each service's own setup is in the README in its folder.
 
 | Area | Doc | Covers |
 |---|---|---|
@@ -41,7 +39,7 @@ Start with the **[system overview](docs/architecture/overview.md)**. Each servic
 self-host/infra/   shared services, one folder per stack
 self-host/apps/    independent apps
 scripts/           host bootstrap + tests for every script
-.github/workflows/ build, deploy, test, Renovate
+.github/workflows/ CI/CD and automation
 docs/              platform docs and ADRs
 ```
 
