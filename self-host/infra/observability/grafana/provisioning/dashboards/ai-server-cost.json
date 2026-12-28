@@ -1,0 +1,995 @@
+{
+  "uid": "ai-server-cost",
+  "title": "AI Server Cost",
+  "tags": [
+    "ai-server",
+    "cost"
+  ],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "price",
+        "label": "Price per kWh (RM)",
+        "type": "textbox",
+        "query": "0.4443",
+        "current": {
+          "text": "0.4443",
+          "value": "0.4443"
+        },
+        "options": [
+          {
+            "text": "0.4443",
+            "value": "0.4443",
+            "selected": true
+          }
+        ],
+        "description": "TNB domestic rate up to 1,500 kWh a month, before rebates, fuel adjustment and tax.",
+        "hide": 0
+      },
+      {
+        "name": "rest",
+        "label": "Rest of the PC (W)",
+        "type": "textbox",
+        "query": "60",
+        "current": {
+          "text": "60",
+          "value": "60"
+        },
+        "options": [
+          {
+            "text": "60",
+            "value": "60",
+            "selected": true
+          }
+        ],
+        "description": "Everything except the cards: processor, board, fans and power supply losses. A guess until it is measured.",
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Cost",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Today",
+      "description": "Since midnight.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      },
+      "timeFrom": "now/d"
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Last 7 days",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[7d])) / 3.6e6",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[7d])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m]) / 60)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Selected period",
+      "description": "Follows the time picker. For a calendar month, pick \"Previous month\" there.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "30 days at this pace",
+      "description": "The average power of the last 7 days, for 30 days with the server on all the time.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * 0.72 * avg_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m])",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * 0.72 * (avg_over_time(sum(nvidia_smi_power_draw_watts)[7d:1m]) + $rest)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Right now",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Power",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "sum(nvidia_smi_power_draw_watts)",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "sum(nvidia_smi_power_draw_watts) + $rest",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Cost per hour",
+      "description": "If the power stays where it is now.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(nvidia_smi_power_draw_watts) / 1000",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(nvidia_smi_power_draw_watts) + $rest) / 1000",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 3
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Temperature",
+      "description": "The RTX 3060s slow themselves down at 95 °C.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "(nvidia_smi_temperature_gpu) * on(uuid) group_left(name, index) max by (uuid, name, index) (label_replace(nvidia_smi_gpu_info, \"name\", \"$1\", \"name\", \"NVIDIA GeForce (.*)\"))",
+          "legendFormat": "{{index}}: {{name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0,
+          "min": 20,
+          "max": 95,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 88
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "Use",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "(nvidia_smi_utilization_gpu_ratio) * on(uuid) group_left(name, index) max by (uuid, name, index) (label_replace(nvidia_smi_gpu_info, \"name\", \"$1\", \"name\", \"NVIDIA GeForce (.*)\"))",
+          "legendFormat": "{{index}}: {{name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 0,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Where it goes (selected period, cards only unless noted)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 12,
+      "type": "bargauge",
+      "title": "Cost per card",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (increase(nvidia_smi_energy_joules_total[$__range]) / 3.6e6) * on(uuid) group_left(name, index) max by (uuid, name, index) (label_replace(nvidia_smi_gpu_info, \"name\", \"$1\", \"name\", \"NVIDIA GeForce (.*)\"))",
+          "legendFormat": "{{index}}: {{name}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Idle vs working",
+      "description": "Idle: no card is in use, so this is the price of keeping the models loaded. Judged once a minute.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum_over_time((sum(nvidia_smi_power_draw_watts) and on() (max(nvidia_smi_utilization_gpu_ratio) == 0))[$__range:1m]) / 60000 or vector(0)",
+          "legendFormat": "Idle",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum_over_time((sum(nvidia_smi_power_draw_watts) and on() (max(nvidia_smi_utilization_gpu_ratio) > 0))[$__range:1m]) / 60000 or vector(0)",
+          "legendFormat": "Working",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Cost per million tokens",
+      "description": "Cost divided by the tokens Hindsight read and wrote. Other LiteLLM clients are not counted, and idle time is included.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 / ((sum(increase(hindsight_llm_tokens_input_tokens_total[$__range])) + sum(increase(hindsight_llm_tokens_output_tokens_total[$__range]))) / 1e6 > 0)",
+          "legendFormat": "Cards (measured)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * (sum(increase(nvidia_smi_energy_joules_total[$__range])) / 3.6e6 + $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[$__range:1m]) / 60) / ((sum(increase(hindsight_llm_tokens_input_tokens_total[$__range])) + sum(increase(hindsight_llm_tokens_output_tokens_total[$__range]))) / 1e6 > 0)",
+          "legendFormat": "Whole PC (estimate)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2,
+          "noValue": "No tokens used"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Over time",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Cost per day",
+      "description": "Each bar is one day. The last one is today so far.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * sum(increase(nvidia_smi_energy_joules_total[1d] offset -1d)) / 3.6e6",
+          "legendFormat": "Cards (measured)",
+          "range": true,
+          "interval": "1d"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "$price * $rest / 1000 * count_over_time(sum(nvidia_smi_power_draw_watts)[1d:1m] offset -1d) / 60",
+          "legendFormat": "Rest of the PC (estimate)",
+          "range": true,
+          "interval": "1d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:RM ",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "decimals": 2,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "timeFrom": "30d",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Power per card",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "(avg_over_time(nvidia_smi_power_draw_watts[$__rate_interval])) * on(uuid) group_left(name, index) max by (uuid, name, index) (label_replace(nvidia_smi_gpu_info, \"name\", \"$1\", \"name\", \"NVIDIA GeForce (.*)\"))",
+          "legendFormat": "{{index}}: {{name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 25,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "24h"
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Temperature per card",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-costs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-costs"
+          },
+          "expr": "(max_over_time(nvidia_smi_temperature_gpu[$__rate_interval])) * on(uuid) group_left(name, index) max by (uuid, name, index) (label_replace(nvidia_smi_gpu_info, \"name\", \"$1\", \"name\", \"NVIDIA GeForce (.*)\"))",
+          "legendFormat": "{{index}}: {{name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "palette-classic",
+            "fixedColor": "blue"
+          },
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "timeFrom": "24h"
+    }
+  ]
+}

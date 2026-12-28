@@ -31,6 +31,7 @@ These dashboards are provisioned, so they need no import:
 - **Node Exporter Full**: CPU, memory, disk and network of this host and the AI server. Pick the machine with the `job` menu. From [grafana.com 1860](https://grafana.com/grafana/dashboards/1860), revision 46.
 - **Nvidia GPU Overview** and **Nvidia GPU Metrics**: the AI server's cards, side by side and one at a time. From [nvidia_gpu_exporter v2.2.0](https://github.com/utkuozdemir/nvidia_gpu_exporter/tree/v2.2.0/docs/grafana).
 - **Hindsight API Service, LLM Metrics and Operations**, described next.
+- **AI Server Cost**: what the AI server costs to run, [described below](#ai-server-cost).
 
 The Hindsight dashboards are provisioned from `grafana/provisioning/dashboards/hindsight-*.json`, copied unchanged from [vectorize-io/hindsight `monitoring/grafana/dashboards`](https://github.com/vectorize-io/hindsight/tree/main/monitoring/grafana/dashboards). Re-copy them when bumping Hindsight's pinned version. Hindsight is scraped as job `hindsight` and sends traces to Tempo over OTLP HTTP (`4318`).
 
@@ -61,6 +62,21 @@ sudo ufw allow from <PROMETHEUS_HOST> to any port 9100,9835 proto tcp
 ```
 
 Then set `AI_SERVER_HOST` in OpenBao (`secret/infra`) to the AI server's LAN address and redeploy. Prometheus's targets page (`http://localhost:9090/targets`) should show `ai-server-node` and `ai-server-gpu` as up.
+
+## AI server cost
+
+The **AI Server Cost** dashboard turns the cards' energy counters into ringgit: today, the last 7 days, any period you pick, per day, per card, idle against working, and per million Hindsight tokens.
+
+Two boxes at the top set the assumptions. A change there lasts for that visit; to change the default, edit `ai-server-cost.json`.
+
+| Box | Default | What it is |
+|---|---|---|
+| Price per kWh (RM) | `0.4443` | TNB's domestic rate up to 1,500 kWh a month: energy 27.03 + capacity 4.55 + network 12.85 sen. Leaves out the RM10 retail charge, the monthly fuel adjustment (AFA), tax and rebates |
+| Rest of the PC (W) | `60` | Processor, board, fans and power supply losses. The server can't measure these, so this is a guess; a smart plug with energy monitoring would give the real figure |
+
+**Cards (measured)** uses only the counters. **Whole PC (estimate)** adds the second box for every minute the server was on.
+
+The history comes from `prometheus-costs`, a second small Prometheus that copies about 50 series from the main one every minute (`prometheus-costs.yml`) and keeps them for 13 months, in roughly 100 MB. Keeping everything in the main Prometheus that long would take about 96 GB.
 
 ## Phase 2
 

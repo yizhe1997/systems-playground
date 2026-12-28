@@ -46,6 +46,23 @@ services:
       - "ai-server:${AI_SERVER_HOST:-127.0.0.1}"
     restart: unless-stopped
 
+  # A second, tiny Prometheus that keeps only the cost dashboard's numbers, for 13 months. Keeping
+  # everything that long would take about 96 GB.
+  prometheus-costs:
+    image: prom/prometheus:v3.17.0
+    container_name: observability-prometheus-costs
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=400d
+      - --storage.tsdb.retention.size=2GB
+    volumes:
+      - ./prometheus-costs.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_costs_data:/prometheus
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
   # Distributed tracing backend (Phase 2 - see README). Runs in monolithic/single-binary mode,
   # matching Loki's approach here - no separate ingester/querier/compactor split, appropriate at
   # this traffic scale. Receives traces over OTLP gRPC from the portfolio backend/frontend, which
@@ -162,6 +179,7 @@ services:
 volumes:
   loki_data:
   prometheus_data:
+  prometheus_costs_data:
   tempo_data:
   grafana_data:
   ts_grafana_state:

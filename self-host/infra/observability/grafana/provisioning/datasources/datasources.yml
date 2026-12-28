@@ -9,6 +9,15 @@ datasources:
     isDefault: true
     editable: false
 
+  - name: Prometheus (costs, 13 months)
+    type: prometheus
+    access: proxy
+    url: http://prometheus-costs:9090
+    uid: prometheus-costs
+    editable: false
+    jsonData:
+      timeInterval: 1m
+
   - name: Loki
     type: loki
     access: proxy
