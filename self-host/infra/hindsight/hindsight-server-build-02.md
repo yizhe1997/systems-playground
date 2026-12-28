@@ -426,16 +426,6 @@ Build 01's models and llama.cpp build were removed on 2026-12-13. Going back mea
 
 ## Next
 
-- **hs-decide on the third GPU.** Rerun with `--decision internal:hs-decide-1-flash` and compare with the leaderboard's 90.3. The leaderboard's biggest gain from it was in consolidation (82 → 92).
-- **Recall test with embedder and reranker swaps.** The all-operations score leaves recall out, and it always runs with the default embedder (bge-small-en-v1.5) and reranker (ms-marco-MiniLM-L6-v2), so it can't show what a better one would add. Run the runner's `recall` operation once per setup, changing one thing at a time:
-
-  | Run | Flags | What it shows |
-  |---|---|---|
-  | Baseline | none (defaults) | where today's setup stands |
-  | Decision model | `--decision internal:hs-decide-1-flash` | the biggest expected gain: on LoCoMo, Hindsight's card puts the right memory in the top 10 48% of the time without it and 95% with it |
-  | Reranker | `--reranker internal:hs-rerank-1` | moderate expected gain (MemBench nDCG@10 74.6 → 77.1) |
-  | Embedder | `--embedder internal:hs-embed-1` | small expected gain (BEAM 44.1 → 46.5, LMEB 49.5 → 52.3) |
-
-  The swaps call the models over HTTP (OpenAI-style `/embeddings`, Cohere-style `/rerank`), so each must be served first, e.g. with TEI on the third GPU. Keep a change only if it beats the baseline on recall without lowering the all-operations score. All three models could fit on a 6 GB GTX 1660 Super (hs-decide used about 1.9 GB under load on build 01; the other two are about 110M parameters each), but the 1660 Super has no bfloat16 support, so serve them in float16. Switching the live embedder means re-embedding every stored memory.
+- **The third GPU, hs-decide and the recall test** are in [build 03](hindsight-server-build-03.md), tested but not live yet.
 - **More Strata testing.** Run a full two-pass eval, then compare its speed with llama.cpp on the same `speedtest.py` prompt. The Balanced build is also worth a run: it is smaller, and probably faster, but still one slot.
 - **Build 00/01 workarounds.** With 32k per slot, try a larger `CONSOLIDATION_LLM_BATCH_SIZE`, retain concurrency 2, and page refresh after consolidation instead of daily.
