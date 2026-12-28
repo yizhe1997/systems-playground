@@ -8,10 +8,10 @@ A self-hosted platform for running my own apps and the infrastructure behind the
 
 ## What's inside
 
-- **[Apps](self-host/apps/)**: independent applications. Each one uses the shared infra and nothing from another app.
-- **[Infra](self-host/infra/)**: the services everything else shares, such as secrets, storage, monitoring and agent tooling.
+- **[Apps](self-host/apps/README.md)**: independent applications. Each one uses the shared infra and nothing from another app.
+- **[Infra](self-host/infra/README.md)**: the services everything else shares, such as secrets, storage, monitoring and agent tooling.
 
-Each folder's README lists the current services.
+Each README lists the current services.
 
 ## Docs
 
