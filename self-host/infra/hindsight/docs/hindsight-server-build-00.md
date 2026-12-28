@@ -1,6 +1,6 @@
 # Hindsight server build 00
 
-This is how I'm building my Hindsight server: Hindsight and its database on an Ubuntu server, the language models on a separate two-GPU machine. Written 2026-11-29; the numbers below were all measured on this build. Keys and addresses are placeholders (`<QWEN_KEY>`, `<AI_SERVER_HOST>`, ...): the real values live in Infisical and on the servers, never in this repo. The service's deploy variables and secrets are in the [service README](README.md).
+This is how I'm building my Hindsight server: Hindsight and its database on an Ubuntu server, the language models on a separate two-GPU machine. Written 2026-11-29; the numbers below were all measured on this build. Keys and addresses are placeholders (`<QWEN_KEY>`, `<AI_SERVER_HOST>`, ...): the real values live in Infisical and on the servers, never in this repo. The service's deploy variables and secrets are in the [service README](../README.md).
 
 ## Contents
 
@@ -297,7 +297,7 @@ curl http://<AI_SERVER_HOST>:8001/v1/models       # shows the served model name
 
 ## Hindsight settings
 
-The values that point Hindsight at these three servers. They are Infisical values (or `.env` for a local run); the [compose file](docker-compose.yml) fixes none of them. `<AI_SERVER_HOST>` is the AI server's address, and each key is the one that server was started with.
+The values that point Hindsight at these three servers. They are Infisical values (or `.env` for a local run); the [compose file](../docker-compose.yml) fixes none of them. `<AI_SERVER_HOST>` is the AI server's address, and each key is the one that server was started with.
 
 | Variable | Value |
 |---|---|
@@ -320,7 +320,7 @@ The model names are the `--alias` values the servers were started with. The deci
 
 ## Bank settings
 
-How the two banks are configured, set with `PATCH /v1/default/banks/{id}/config` (body `{"updates": {...}}`). Most of these choices keep work off Qwen, the slow model on this build. Which bank is which, and how a client picks one, is in the [service README](README.md#banks).
+How the two banks are configured, set with `PATCH /v1/default/banks/{id}/config` (body `{"updates": {...}}`). Most of these choices keep work off Qwen, the slow model on this build. Which bank is which, and how a client picks one, is in the [service README](../README.md#banks).
 
 ### Missions
 
@@ -364,7 +364,7 @@ Why the missions read this way:
 | `default_timezone` | `Asia/Singapore` | Memory dates are written in local time. |
 | `mission`, `background`, `disposition` on the bank | empty | Deprecated in 1.3.0. `reflect_mission` and the `disposition_*` config fields replace them. |
 
-**Why pages refresh once a day.** With page refresh after every consolidation, the refreshes looped. Each one ran reflect on Qwen, hit `HINDSIGHT_API_REFLECT_WALL_TIMEOUT` (300 s, which also bounds a refresh) and was retried, and Qwen did nothing else in the meantime. A failed refresh is retried, then the page's automatic triggers pause until a refresh succeeds. The minimum interval counts from the last *successful* refresh, so it does not slow the retries. What helps is refreshing less often, which the daily cron does, and refreshes that finish in time. The Claude Code plugin's own page schedule is set to match; see the [service README](README.md#claude-code-memory-automatic).
+**Why pages refresh once a day.** With page refresh after every consolidation, the refreshes looped. Each one ran reflect on Qwen, hit `HINDSIGHT_API_REFLECT_WALL_TIMEOUT` (300 s, which also bounds a refresh) and was retried, and Qwen did nothing else in the meantime. A failed refresh is retried, then the page's automatic triggers pause until a refresh succeeds. The minimum interval counts from the last *successful* refresh, so it does not slow the retries. What helps is refreshing less often, which the daily cron does, and refreshes that finish in time. The Claude Code plugin's own page schedule is set to match; see the [service README](../README.md#claude-code-memory-automatic).
 
 ## Connecting a client
 
@@ -378,7 +378,7 @@ The MCP test used Hindsight's plain HTTP route, one bank per URL, against a thro
 }
 ```
 
-Hindsight 1.3.0 offered 36 tools through it. For the real service, use its HTTPS address and bearer-key header from the [service README](README.md#connecting-a-client). The hooks-based Claude Code memory package described there was not part of this test.
+Hindsight 1.3.0 offered 36 tools through it. For the real service, use its HTTPS address and bearer-key header from the [service README](../README.md#connecting-a-client). The hooks-based Claude Code memory package described there was not part of this test.
 
 ## Measured
 

@@ -12,7 +12,7 @@ Shared infra: every agent on the host uses it. See the [system overview](../../.
 | `db` | `pgvector/pgvector:pg16` | Hindsight's store. Named volume `postgres_data`. |
 | `ts-memory-ui` | `tailscale/tailscale` (pinned) | Serves the Control Plane UI over HTTPS to your tailnet only, as the device `memory-ui` (ADR 005). Userspace networking, no capabilities. |
 
-The language models are not in this stack: they run on a separate GPU machine on the LAN, as systemd services that start at boot, so they should be up before this service starts. Hindsight doesn't call them directly: its model calls go through the [LiteLLM hub](../litellm/README.md#models) at `http://litellm:4000/v1`, over the `litellm-clients` network, with a key that can use only `qwen4-35b-a3b` and `hs-decide-1-flash`. So LiteLLM has to be up too, and its stack deployed before this one. The current build is [Hindsight server build 03](hindsight-server-build-03.md): one model, split over two GPUs, serves the main and the consolidation calls, and the decision model on a third GPU also ranks search results. Earlier builds: [00](hindsight-server-build-00.md), [01](hindsight-server-build-01.md), [02](hindsight-server-build-02.md). Embeddings run locally inside the image.
+The language models are not in this stack: they run on a separate GPU machine on the LAN, as systemd services that start at boot, so they should be up before this service starts. Hindsight doesn't call them directly: its model calls go through the [LiteLLM hub](../litellm/README.md#models) at `http://litellm:4000/v1`, over the `litellm-clients` network, with a key that can use only `qwen4-35b-a3b` and `hs-decide-1-flash`. So LiteLLM has to be up too, and its stack deployed before this one. The current build is [Hindsight server build 03](docs/hindsight-server-build-03.md): one model, split over two GPUs, serves the main and the consolidation calls, and the decision model on a third GPU also ranks search results. Earlier builds: [00](docs/hindsight-server-build-00.md), [01](docs/hindsight-server-build-01.md), [02](docs/hindsight-server-build-02.md). Embeddings run locally inside the image.
 
 ## Deploy
 
@@ -23,7 +23,7 @@ Deployed by `.github/workflows/deploy-infra-hindsight.yml` whenever `self-host/i
 - `HINDSIGHT_LLM_API_KEY` — Hindsight's LiteLLM virtual key (models: `qwen4-35b-a3b` and `hs-decide-1-flash`; MCP blocked).
 - `HINDSIGHT_CONSOLIDATION_LLM_API_KEY` — the same key.
 
-The model settings are required OpenBao values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The main LLM's values are in [build 02](hindsight-server-build-02.md), and the decision model's in [build 03](hindsight-server-build-03.md#switching-hindsight-over).
+The model settings are required OpenBao values too, with no defaults in the compose file: `HINDSIGHT_LLM_PROVIDER`, `_BASE_URL`, `_MODEL` and `_EXTRA_BODY` for the main LLM, and the same four under `HINDSIGHT_CONSOLIDATION_LLM_` for consolidation. The decision model is optional: it is on when `HINDSIGHT_API_DECISION_MODEL_PROVIDER`, `_BASE_URL`, `_MODEL` and `_API_KEY` are all set, and off when they are not. The main LLM's values are in [build 02](docs/hindsight-server-build-02.md), and the decision model's in [build 03](docs/hindsight-server-build-03.md#switching-hindsight-over).
 
 Repository variables: `HOST` (already used by other services). `HINDSIGHT_SUBDOMAIN` is optional (default `memory`).
 
@@ -83,7 +83,7 @@ Two banks. The MCP URL decides which one a client writes to (`/mcp/personal/` or
 
 A topic big enough to need its own bank (say, `personal_finance`) can be split out later using the `area:` tags.
 
-Their missions and settings, and why, are in [build 00](hindsight-server-build-00.md#bank-settings).
+Their missions and settings, and why, are in [build 00](docs/hindsight-server-build-00.md#bank-settings).
 
 ## Verify
 

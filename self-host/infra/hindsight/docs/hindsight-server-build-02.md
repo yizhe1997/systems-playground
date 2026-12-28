@@ -212,7 +212,7 @@ The later runs failed mostly the same cases.
 
 ### 2. Strata
 
-A first look at [Strata](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata) as the engine. It is **not a final verdict**: the run was stopped after one pass.
+A first look at [Strata](https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata) as the engine. It is **not a final verdict**: it had only one eval pass.
 
 **Setup.**
 
@@ -304,22 +304,17 @@ High is 19% slower and no better, so `low` stays.
 
 ## Switching Hindsight over
 
-**Already done** (2026-12-12):
+First stop everything that writes to Hindsight, such as the Claude Code plugin (`"disabled": true` in `~/.hindsight/coding-agent.json`) and the LiteLLM `hindsight_personal` tools, and let its queue drain. Then stop the three build 01 services:
 
-1. Everything that writes to the live Hindsight was stopped and its queue drained to 225 completed and 2 old failures. That covered the Claude Code plugin (`"disabled": true` in `~/.hindsight/coding-agent.json` on the PC, backup `coding-agent.json.pre-build02`) and the LiteLLM `hindsight_personal` tools.
-2. The three build 01 services were stopped:
-
-   ```bash
-   sudo systemctl stop hindsight-qwen hindsight-gemma hindsight-decision
-   ```
-
-**Still to do**, in order.
+```bash
+sudo systemctl stop hindsight-qwen hindsight-gemma hindsight-decision
+```
 
 **1. Make the new server a service.**
 
-> **Until this step is done, the AI box must not reboot.** The three build 01 services are still enabled at boot, so after a reboot the old Qwen would take port 8001, and the new server, started by hand, would not come back.
+> **Don't reboot the AI box until this step is done.** The three build 01 services are still enabled at boot, so the old Qwen would take port 8001 again.
 
-Stop the hand-started server, then create `/etc/systemd/system/hindsight-qwen4.service`:
+If the new server is still running from the tests, stop it. Then create `/etc/systemd/system/hindsight-qwen4.service`:
 
 ```bash
 pkill -f '[l]lama.cpp-qwen4/build/bin/llama-server'
@@ -389,7 +384,7 @@ The compose file needs no change to go live. Its concurrency limits (`LLM_MAX_CO
 
 **4. Check it end to end.** Hindsight tests its models when it starts, so check its log for errors first. Then run the nine-note load test from [build 01](hindsight-server-build-01.md#measured) against the live server and compare it with build 01 (retain 524 s, consolidation done 121 s after the last note).
 
-Done 2026-12-13. Hindsight started with both models on `qwen4-35b-a3b` at `:8001`, `reasoning_effort` low and no decision model, and its connection check passed. Build 01's notes weren't kept, so the test used nine new notes of the same kind (a made-up colleague over five months, with a manager change, a move and a correction) in a throwaway bank, deleted afterwards. The comparison is close, not exact.
+Results on 2026-12-13, with `reasoning_effort` low and no decision model. The nine notes were new ones of the same kind as build 01's (a made-up colleague over five months, with a manager change, a move and a correction), so the comparison is close, not exact.
 
 | | Retain, 9 notes | Per note | Consolidation done after the last note | Lowest free VRAM |
 |---|---|---|---|---|
@@ -407,7 +402,7 @@ Done 2026-12-13. Hindsight started with both models on `qwen4-35b-a3b` at `:8001
 
 ## Through LiteLLM
 
-On 2026-12-23 Hindsight's model calls moved from the GPU box to the [LiteLLM hub](../litellm/README.md#models), which forwards them to the same llama-server. Hindsight now holds a LiteLLM key that can use only `qwen4-35b-a3b` and no MCP tools, instead of the GPU box's key. Its compose file joins the `litellm-clients` network to reach the hub.
+On 2026-12-23 Hindsight's model calls moved from the GPU box to the [LiteLLM hub](../../litellm/README.md#models), which forwards them to the same llama-server. Hindsight now holds a LiteLLM key that can use only `qwen4-35b-a3b` and no MCP tools, instead of the GPU box's key. Its compose file joins the `litellm-clients` network to reach the hub.
 
 | Variable | Before | Now |
 |---|---|---|
@@ -422,7 +417,7 @@ Going back to the direct path means setting the four values back to the left col
 
 ## Rolling back to build 01
 
-Build 01's models and llama.cpp build were removed on 2026-12-13. Going back means setting it up again from [build 01](hindsight-server-build-01.md), then restoring its OpenBao values and redeploying.
+Set the server up from [build 01](hindsight-server-build-01.md), put its OpenBao values back and redeploy.
 
 ## Next
 

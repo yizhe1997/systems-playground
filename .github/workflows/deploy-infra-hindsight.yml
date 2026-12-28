@@ -8,6 +8,7 @@ on:
       # Docs and their diagrams change nothing that is deployed.
       - '!self-host/infra/hindsight/**/*.md'
       - '!self-host/infra/hindsight/**/*.svg'
+      - '!self-host/infra/hindsight/**/*.architecture.json'
       - '.github/workflows/deploy-infra-hindsight.yml'
   # Rotation (self-host/infra/openbao/README.md#rotation): every Saturday, and by hand with "Rotate
   # secrets" ticked, the deploy first has OpenBao change the Postgres password, then restarts

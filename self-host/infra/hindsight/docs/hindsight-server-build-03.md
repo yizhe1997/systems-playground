@@ -5,7 +5,7 @@
 Build 03 adds a third GPU to [build 02](hindsight-server-build-02.md), an RTX 5060 Ti 16 GB, and splits the work in two:
 
 - **Qwen4-35B-A3B moves to the 5060 Ti and one RTX 3060.** It is the same model file, now faster and with 64k of context per request instead of 32k.
-- **hs-decide-1-flash comes back, on the other 3060.** It now ranks search results too, which build 02 left to a small CPU model. Hindsight reaches it through the [LiteLLM hub](../litellm/README.md#models), like Qwen4.
+- **hs-decide-1-flash comes back, on the other 3060.** It now ranks search results too, which build 02 left to a small CPU model. Hindsight reaches it through the [LiteLLM hub](../../litellm/README.md#models), like Qwen4.
 - **hs-embed-1 replaces bge-small as the embedder**, still on the CPU inside Hindsight.
 
 The n-gram table, the prompt cache and the rest of build 02 are unchanged unless this page says otherwise.
@@ -68,7 +68,7 @@ Build 02's [model files](hindsight-server-build-02.md#files) are all still used.
 
 | Path | What it is |
 |---|---|
-| `~/llama.cpp-qwen4/build-3gpu` | llama.cpp built for all three cards. Build 02's `build/` is untouched |
+| `~/llama.cpp-qwen4/build-3gpu` | llama.cpp built for all three cards |
 | `~/cuda-12.9` | The CUDA 12.9.1 toolkit that build needs, also when running |
 | `~/models/hs-decide-1-flash` | The decision model, 1.7 GB |
 | `~/venvs/decide-vllm` | vLLM 0.34.0 plus the `serving/` package that comes with hs-decide |
@@ -419,7 +419,7 @@ The scores are under [Results](#results).
 
 ## Switching Hindsight over
 
-**Done on 2026-12-28**, in this order. Both service files were started on the AI box on 2026-12-28 as temporary user services, on localhost, and worked. `<user>` is the account on the AI box.
+Do these in order. `<user>` is the account on the AI box.
 
 **1. Update the Qwen4 service** (AI box, needs sudo). This drop-in replaces build 02's command and keeps `vision.conf`:
 
@@ -539,18 +539,20 @@ docker exec hindsight-hindsight-1 hindsight-admin reembed --all-schemas --finish
 
 **8. Check it end to end.** Hindsight tests its models when it starts, so check its log for errors first. Then turn the clients back on, check one save and one search, and check that LiteLLM's log shows calls to `hs-decide-1-flash` answered with 200. Hindsight's log should have no `ranking with the fallback reranker` lines: a search that fell back still looks normal.
 
-On 2026-12-28 the re-embed of 17,893 memories took about 4 minutes. One save and two searches on the live bank then worked: LiteLLM's log showed 28 hs-decide calls, all 200, and there were no fallbacks.
+For scale: re-embedding 17,893 memories took about 4 minutes.
 
 ## Rolling back to build 02
 
-- **Qwen4:** delete `build03.conf`, which brings back build 02's binary and flags, and set `CUDA_VISIBLE_DEVICES` to the two 3060s' UUIDs. The old binary is untouched in `build/`. **Build 02's exact flags ran out of memory on driver 620** (2026-12-28); it ran with `-c 49152`, 24k per request, with 160 MiB free on the tighter card. Stop hs-decide first, since Qwen4 needs both 3060s to itself.
+This needs [build 02's](hindsight-server-build-02.md) llama.cpp build in `~/llama.cpp-qwen4/build`. The model files are the same.
+
+- **Qwen4:** delete `build03.conf`, which brings back build 02's binary and flags, and set `CUDA_VISIBLE_DEVICES` to the two 3060s' UUIDs. **Build 02's exact flags ran out of memory on driver 620** (2026-12-28); it ran with `-c 49152`, 24k per request, with 160 MiB free on the tighter card. Stop hs-decide first, since Qwen4 needs both 3060s to itself.
 - **Search ranking:** remove the two `RECALL_DECISION_MODEL` lines and redeploy. hs-rerank-1 takes over again.
 - **Decision model:** also delete the four OpenBao variables. Empty values don't turn it off. The model can stay in LiteLLM.
 - **Embedder:** restore the database backup, or re-embed with the old model.
 
 ## Next
 
-- **Raise the reflect limit.** `HINDSIGHT_API_REFLECT_MAX_CONTEXT_TOKENS` (17000) in `docker-compose.yml` and the context size on the model's entry in LiteLLM were set for 32k per request. Qwen4 now has 64k. Change them one at a time, after build 03 has settled.
+- **Raise the reflect limit.** `HINDSIGHT_API_REFLECT_MAX_CONTEXT_TOKENS` (17000) in `docker-compose.yml` and the context size on the model's entry in LiteLLM were set for 32k per request. Qwen4 now has 64k. Change them one at a time, after build 03 has settled, and only if refreshes fail with `OutputTooLongError`: a higher limit makes refreshes slower, and a refresh that runs too long hits the 600 s time limit instead. About 34000 would match the doubled context.
 - **Unsloth's UD-Q4_K_XL** is the larger Q4 file that held up in the independent test. It needs 24.3 GB at 128k with a 4-bit KV cache, before the MTP head, so it would be tight. It hasn't been compared with this Q4_K_M, so it is an experiment, not an upgrade.
 - **Check the temperatures and the power supply.** Neither the temperatures with three cards under load nor the supply's wattage has been recorded.
 - **Consolidation scores** moved between 2026-12-13 and 2026-12-28 on the same setup. Two cases are explained by the grader; the rest isn't.
