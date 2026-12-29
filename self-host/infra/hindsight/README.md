@@ -37,9 +37,9 @@ Nothing is published until `HOST` is set; then `memory.<HOST>` routes to port `8
 
 ### Control Plane UI (`memory-ui.<tailnet>.ts.net`)
 
-The UI (port `9999`) holds the API key, so anyone who reaches it has full access. It is never on the public internet: on the host it is at `http://localhost:9999`, and from your other devices at `https://memory-ui.<tailnet>.ts.net`, served only to your tailnet by the `ts-memory-ui` sidecar ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)).
+The UI (port `9999`) holds the API key, so anyone who reaches it has full access. It is never on the public internet: on the host it is at `http://localhost:9999`, and, if you use Tailscale, from your other devices at `https://memory-ui.<tailnet>.ts.net`, served only to your tailnet by the `ts-memory-ui` sidecar ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)).
 
-Setup is the one-time Tailscale setup in the [dsh README](../dsh/README.md#reaching-it-from-your-devices-tailscale) (account, MagicDNS and HTTPS, the `tag:selfhost` policy, `TS_AUTHKEY` in OpenBao). Hindsight needs nothing more: the next *Deploy Infra - Hindsight* run starts the sidecar, which joins as `memory-ui`. That deploy also removes the old `ui-route` container (`--remove-orphans`). Not yet checked against a real tailnet that the UI works behind Tailscale Serve.
+For Tailscale, do the [one-time setup](../../../docs/architecture/networking.md#tailscale-one-time-setup). Hindsight needs nothing more: the next *Deploy Infra - Hindsight* run starts the sidecar, which joins as `memory-ui`. That deploy also removes the old `ui-route` container (`--remove-orphans`). Not yet checked against a real tailnet that the UI works behind Tailscale Serve.
 
 The bearer key on the API hostname is separate: `memory.<HOST>` stays on the Cloudflare tunnel, so MCP clients and the hooks are unaffected.
 
@@ -98,5 +98,4 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer <key>" \
 
 ## Not covered yet
 
-- **Backups.** `wsl-backup.sh` snapshots this volume live; it is not on that script's explicit Postgres quiesce list, so a snapshot taken mid-write may not restore cleanly. Add `hindsight` to that list before relying on it.
 - **Existing 1.0.0 data.** 1.3.0 was tested on a fresh database only. Starting it on a volume that holds 1.0.0 data migrates the schema in place, which was never tried: start from a fresh volume, or back the old one up first.

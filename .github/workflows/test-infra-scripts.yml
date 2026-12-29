@@ -22,6 +22,7 @@ on:
     branches: [main]
     paths:
       - 'self-host/infra/scripts/**'
+      - '!self-host/infra/scripts/**/*.md'
       - 'scripts/tests/test-infra-startup-shutdown.bats'
       - 'scripts/tests/test-infra-backup-restore.bats'
       - 'scripts/tests/test-cloudflared-sync.bats'
@@ -30,6 +31,7 @@ on:
   pull_request:
     paths:
       - 'self-host/infra/scripts/**'
+      - '!self-host/infra/scripts/**/*.md'
       - 'scripts/tests/test-infra-startup-shutdown.bats'
       - 'scripts/tests/test-infra-backup-restore.bats'
       - 'scripts/tests/test-cloudflared-sync.bats'

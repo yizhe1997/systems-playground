@@ -13,10 +13,14 @@ on:
     branches: [main]
     paths:
       - 'self-host/apps/tradecraft/**'
+      - '!self-host/apps/tradecraft/**/*.md'
+      - 'self-host/apps/tradecraft/docs/domain.md' # a test compares it with the app
       - '.github/workflows/test-app-tradecraft.yml'
   pull_request:
     paths:
       - 'self-host/apps/tradecraft/**'
+      - '!self-host/apps/tradecraft/**/*.md'
+      - 'self-host/apps/tradecraft/docs/domain.md' # a test compares it with the app
       - '.github/workflows/test-app-tradecraft.yml'
   workflow_dispatch:
 

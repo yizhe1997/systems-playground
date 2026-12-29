@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'self-host/infra/observability/**'
+      - '!self-host/infra/observability/**/*.md'
       - '.github/workflows/deploy-infra-observability.yml'
   # Rotation (self-host/infra/openbao/README.md#rotation): every week, and by hand with "Rotate
   # secrets" ticked, the deploy first has OpenBao replace GRAFANA_ADMIN_PASSWORD. Grafana reads that

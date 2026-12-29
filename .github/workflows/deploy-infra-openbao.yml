@@ -5,7 +5,7 @@ on:
       - main
     paths:
       - 'self-host/infra/openbao/**'
-      - '!self-host/infra/openbao/**.md'
+      - '!self-host/infra/openbao/**/*.md'
       - '.github/workflows/deploy-infra-openbao.yml'
   workflow_dispatch:
 

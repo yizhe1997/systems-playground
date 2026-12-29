@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'self-host/infra/<infra-slug>/**'
+      - '!self-host/infra/<infra-slug>/**/*.md'
       - '.github/workflows/deploy-infra-<infra-slug>.yml'
   workflow_dispatch:
 

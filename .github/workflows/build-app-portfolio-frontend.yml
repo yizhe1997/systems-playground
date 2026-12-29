@@ -5,6 +5,8 @@ on:
       - main
     paths:
       - "self-host/apps/portfolio/frontend/**"
+      - "!self-host/apps/portfolio/frontend/**/*.md"
+      - "self-host/apps/portfolio/frontend/src/content/**" # the legal pages are site content
       - ".github/workflows/build-app-portfolio-frontend.yml"
   workflow_dispatch: # Allows manual triggering from the GitHub Actions UI
 

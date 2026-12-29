@@ -1,10 +1,12 @@
 # Boot and supervision
 
-systemd owns startup and shutdown, the same way on every kind of host. `bootstrap.sh` installs and enables all of the units below ([host setup](host-setup.md#1-bootstrap)). On WSL2, the only extra piece is the Windows task that starts the VM.
+systemd owns startup and shutdown. `bootstrap.sh` installs and enables all of the units below ([host setup](host-setup.md#1-bootstrap)). On WSL2, Windows also has to [start the VM](host-setup.md#start-the-vm-at-boot).
 
-<a href="../diagrams/boot-supervision-chain.html">
-  <img src="../diagrams/boot-supervision-chain.png" alt="Boot and supervision chain: Windows Task Scheduler wakes WSL2, systemd takes over, the infra and apps oneshots run in order, cloudflared and cloudflared-sync start under lingering systemd --user." width="720" />
-</a>
+```mermaid
+flowchart LR
+  S[systemd] --> D[docker.service] --> I["infra unit<br/>registry first, then the rest"] --> A[apps unit]
+  S --> U["your user's systemd<br/>(lingering)"] --> C[cloudflared] --> Y["cloudflared-sync<br/>(optional)"]
+```
 
 ## Units
 
@@ -19,9 +21,9 @@ systemd owns startup and shutdown, the same way on every kind of host. `bootstra
 
 The unit files live in [`self-host/infra/scripts/systemd/`](../../self-host/infra/scripts/systemd/) and [`self-host/apps/scripts/systemd/`](../../self-host/apps/scripts/systemd/). Bootstrap fills in the paths when it installs them.
 
-The two cloudflared units are user units (`~/.config/systemd/user/`). `loginctl enable-linger` makes them start at boot without anyone logging in. To restart `cloudflared`, `cloudflared-sync.sh` signals its cgroup directly instead of calling `systemctl --user restart`, because that call needs a D-Bus session bus, which WSL doesn't reliably create for a lingering user.
+The two cloudflared units are user units (`~/.config/systemd/user/`). `loginctl enable-linger` makes them start at boot without anyone logging in. To restart `cloudflared`, `cloudflared-sync.sh` signals its cgroup directly instead of calling `systemctl --user restart`, because that call needs a D-Bus session bus, which a lingering user doesn't always have (seen on WSL2).
 
-The `wsl-` prefix on the scripts is left over from when the repo targeted only WSL. The scripts are plain bash. How they order and discover services: [infra scripts README](../../self-host/infra/scripts/README.md), [apps scripts README](../../self-host/apps/scripts/README.md).
+The `wsl-` prefix on the scripts is only a name: they are plain bash and run on any Ubuntu host. How they order and discover services: [infra scripts README](../../self-host/infra/scripts/README.md), [apps scripts README](../../self-host/apps/scripts/README.md).
 
 ## Not started at boot
 

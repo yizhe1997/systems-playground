@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'self-host/infra/registry/**'
+      - '!self-host/infra/registry/**/*.md'
       - '.github/workflows/deploy-infra-registry.yml'
   # Rotation (self-host/infra/openbao/README.md#rotation): every week, and by hand with "Rotate
   # secrets" ticked, the deploy first has OpenBao replace REGISTRY_PASSWORD, then rewrites the

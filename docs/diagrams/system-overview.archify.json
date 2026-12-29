@@ -6,7 +6,7 @@
 {"id":"owner","type":"frontend","label":"Owner's devices","sublabel":"Tailscale client signed in","icon":"person"},
 {"id":"cfedge","type":"cloud","label":"Cloudflare","sublabel":"DNS + tunnel edge"},
 {"id":"cloudflared","type":"backend","label":"cloudflared","sublabel":"Routes from compose labels","icon":"gateway","detail":"cloudflared-sync.sh reads cloudflare.tunnel.hostname/port labels every 30 s and writes the ingress rules and DNS records."},
-{"id":"sidecars","type":"security","label":"Tailscale sidecars","sublabel":"One tailnet device per service","icon":"lock","detail":"tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)."},
+{"id":"sidecars","type":"security","label":"Tailscale sidecars","sublabel":"Optional, one per service","icon":"lock","detail":"tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)."},
 {"id":"public","type":"backend","label":"Public services","sublabel":"Portfolio, Tradecraft, health, S3 API, memory API","icon":"server"},
 {"id":"private","type":"backend","label":"Owner-only services","sublabel":"dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI","icon":"server"},
 {"id":"openbao","type":"security","label":"OpenBao","sublabel":"Secrets, rotated weekly","icon":"key"},
@@ -18,7 +18,7 @@
 {"id":"renovate","type":"external","label":"Renovate","sublabel":"GitHub-hosted, every 6 h","icon":"sync"},
 {"id":"gpu","type":"external","label":"GPU machine","sublabel":"Hindsight's LLMs, on the LAN","icon":"ai"}
 ],
-"boundaries":[{"kind":"region","label":"The host: WSL2 Ubuntu, native Docker","wraps":["cloudflared","sidecars","public","private","openbao","registry","volumes","backups","runner"]}],
+"boundaries":[{"kind":"region","label":"The host: Ubuntu + Docker","wraps":["cloudflared","sidecars","public","private","openbao","registry","volumes","backups","runner"]}],
 "connections":[
 {"id":"c1","from":"visitor","to":"cfedge","label":"HTTPS","variant":"emphasis"},
 {"id":"c2","from":"cfedge","to":"cloudflared","label":"Down the tunnel","variant":"emphasis","detail":"cloudflared holds an outbound connection; no router port is open."},

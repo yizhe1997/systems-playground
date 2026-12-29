@@ -1,14 +1,14 @@
 # Networking
 
-No router port is open. Traffic can reach a service in three ways, and the service's compose file decides which ones apply to it:
+Traffic can reach a service in three ways, and the service's compose file decides which ones apply to it:
 
 | Path | Who can use it | How a service opts in |
 |---|---|---|
 | **Cloudflare tunnel** | Anyone on the internet | A `cloudflare.tunnel.hostname` label (and `cloudflare.tunnel.port`) |
-| **Tailscale** | Devices signed in to the owner's tailnet | A `tailscale/tailscale` sidecar container in the same compose file |
+| **Tailscale** (optional) | Devices signed in to the owner's tailnet | A `tailscale/tailscale` sidecar container in the same compose file |
 | **Host loopback / LAN** | The host itself (and the LAN, for ports bound to `0.0.0.0`) | A `ports:` entry |
 
-Which service uses which path is listed in the [system overview](overview.md#what-runs-and-who-can-reach-it).
+Which service uses which path is listed in the [system overview](overview.md#who-can-reach-what).
 
 How a request reaches an owner-only service, compared with a public one: [tailscale-how-it-works.html](../diagrams/tailscale-how-it-works.html) (open in a browser).
 
@@ -34,9 +34,21 @@ labels:
 
 Setting the tunnel up the first time is part of [host setup](../setup/host-setup.md#2-cloudflare-tunnel).
 
-## Owner-only: Tailscale sidecars
+## Owner-only: the host, plus Tailscale if you want it
 
-An owner-only service gets a sidecar next to it ([ADR 005](../adrs/005-tailscale-for-owner-only-services.md)). The sidecar joins the tailnet as its own device, named after the service, and uses Tailscale Serve to proxy HTTPS on `https://<name>.<TS_TAILNET>` to the service by its compose name. Every sidecar is set up the same way:
+Owner-only services are not on the internet by default. They always answer on the host, at `http://localhost:<port>` ([port map](#host-port-map)).
+
+### Without Tailscale
+
+Tailscale only adds access from your other devices. To skip it, leave `TS_TAILNET` and `TS_AUTHKEY` unset. Then:
+
+- The deploys build their links from the localhost address instead of a tailnet name.
+- The sidecar containers still start, but never join a tailnet, so they restart about once a minute. The services work without them.
+- To open a service from another machine, forward its port over SSH, for example `ssh -L 4010:localhost:4010 <host>`. Ports not marked *loopback* in the port map also answer on the LAN.
+
+### Tailscale sidecars
+
+An owner-only service has a sidecar next to it ([ADR 005](../adrs/005-tailscale-for-owner-only-services.md)). The sidecar joins the tailnet as its own device, named after the service, and uses Tailscale Serve to proxy HTTPS on `https://<name>.<TS_TAILNET>` to the service by its compose name. Every sidecar is set up the same way:
 
 - `TS_USERSPACE=true`, `cap_drop: ALL`, `no-new-privileges`, and small memory and PID limits.
 - Advertises `tag:selfhost`. `TS_AUTHKEY` (OpenBao `secret/infra`) is used only on first join. After that, the device identity lives in the sidecar's state volume.
@@ -46,7 +58,7 @@ To add one, copy an existing sidecar block (for example `ts-n8n` in [`infra/n8n/
 
 ### Tailscale: one-time setup
 
-Do this once per tailnet. It covers every sidecar.
+Only if you want Tailscale. Do this once per tailnet. It covers every sidecar.
 
 1. **Account and devices.** Sign up at tailscale.com (the free Personal plan is enough) with Google or GitHub, and turn on that account's two-step verification. Install the client on each device you will use.
 2. **Names and certificates.** Admin console → DNS: turn on *MagicDNS* and *HTTPS Certificates*. Note the tailnet name (e.g. `tail1234.ts.net`).
@@ -79,15 +91,11 @@ Grafana, Penpot, n8n and the SeaweedFS admin UI each have their own login. Each 
 | `N8N_PUBLIC` | `n8n.<HOST>` (the editor and its webhooks) | `N8N_SUBDOMAIN` |
 | `S3_ADMIN_PUBLIC` | `s3-admin.<HOST>` | `S3_ADMIN_SUBDOMAIN` |
 
-Set the variable, then re-run that stack's deploy workflow. The sidecar stays. Penpot and n8n each build their URLs from one name, so with the switch on, their tailnet name stops working. dsh, LiteLLM, the Hindsight UI and OpenBao have no switch on purpose: without Tailscale they would have no gate at all (ADR 005, rule 6).
+Set the variable, then re-run that stack's deploy workflow. The sidecar stays. Penpot and n8n each build their URLs from one name, so with the switch on, their tailnet name stops working. dsh, LiteLLM, the Hindsight UI and OpenBao have no switch on purpose: they were never meant to face the internet (ADR 005, rule 6).
 
 ### Monitoring from outside
 
 An outside monitor can't reach a tailnet name. [`health-proxy`](../../self-host/infra/health-proxy/README.md) checks the owner-only services from the host and publishes only up or down for each, at `health.<HOST>/<secret>/<service>` (ADR 005, rule 7).
-
-### The WSL MTU fix
-
-Once Tailscale is installed on Windows, WSL gives `eth0` an MTU of 1280. The sidecars' WireGuard packets no longer fit, and `*.ts.net` stalls, but only from the host PC itself. [`wsl-startup.sh`](../../self-host/infra/scripts/wsl-startup.sh) sets the MTU back to 1500 at every boot.
 
 ## Host port map
 

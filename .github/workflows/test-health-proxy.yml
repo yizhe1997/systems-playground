@@ -7,11 +7,13 @@ on:
     branches: [main]
     paths:
       - 'self-host/infra/health-proxy/**'
+      - '!self-host/infra/health-proxy/**/*.md'
       - 'scripts/tests/test-health-proxy.bats'
       - '.github/workflows/test-health-proxy.yml'
   pull_request:
     paths:
       - 'self-host/infra/health-proxy/**'
+      - '!self-host/infra/health-proxy/**/*.md'
       - 'scripts/tests/test-health-proxy.bats'
       - '.github/workflows/test-health-proxy.yml'
   workflow_dispatch:

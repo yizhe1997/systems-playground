@@ -1,6 +1,6 @@
 # Infra
 
-Shared services. Each folder is one Compose stack with its own deploy workflow. Everything here is started at boot by [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh), the registry first. What each one is and who can reach it: [system overview](../../docs/architecture/overview.md).
+Shared services. Each folder is one Compose stack with its own deploy workflow. Everything here is started at boot by [`scripts/wsl-startup.sh`](scripts/wsl-startup.sh), the registry first. Who can reach each one: [system overview](../../docs/architecture/overview.md#who-can-reach-what).
 
 | Folder | What it is |
 |---|---|

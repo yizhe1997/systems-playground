@@ -1,15 +1,15 @@
 # Host setup
 
-How to build the host from nothing: a fresh Ubuntu 22.04+ machine to everything in the [system overview](../architecture/overview.md) running. The live host is WSL2 Ubuntu on a Windows mini PC. Nothing below depends on WSL except the [one Windows step](#if-the-host-is-windowswsl2). The same steps work on bare metal, a VM or a cloud instance.
+How to build the host from nothing: a fresh Ubuntu 22.04+ machine to everything in the [system overview](../architecture/overview.md) running. It can be bare metal, a VM, a cloud instance or WSL2. On WSL2, also do [Running on WSL2](#running-on-wsl2).
 
 Do the sections in order. Each one ends with a check.
 
 ## What you need
 
-- **An Ubuntu 22.04+ machine.** For WSL2, follow [Microsoft's WSL install guide](https://learn.microsoft.com/en-us/windows/wsl/install) first.
+- **An Ubuntu 22.04+ machine.**
 - **This repo on GitHub, with admin access.** The runner and the repository variables are set up from it.
 - **A domain on a Cloudflare account** (the free plan is enough). Public services are `<subdomain>.<domain>`.
-- **A Tailscale account** for the owner-only services ([networking](../architecture/networking.md#tailscale-one-time-setup)).
+- **Optional: a Tailscale account**, to reach the owner-only services from your other devices ([setup](../architecture/networking.md#tailscale-one-time-setup)). Without it they are [reachable on the host](../architecture/networking.md#without-tailscale).
 
 ## 1. Bootstrap
 
@@ -35,7 +35,57 @@ OpenBao's unseal key, init and `setup.sh` stay manual, because they create the k
 
 **Check:** `docker --version` and `cloudflared --version` both print a version, and `ls ~/infra ~/apps` shows both folders.
 
-### If the host is Windows/WSL2
+## 2. Cloudflare tunnel
+
+1. `cloudflared tunnel login`, then `cloudflared tunnel create <name>`. That writes a credentials JSON to `~/.cloudflared/`.
+2. Re-run `make bootstrap`. It writes `~/.cloudflared/config.yml`: the tunnel id, the credentials file, the `cloudflared-sync` marker block and a catch-all 404. It never overwrites an existing file.
+3. Set the repository variables `TUNNEL_NAME` and `CLOUDFLARED_SYNC_ENABLED=true` (section 3). They take effect once *Deploy Infra - Scripts* has written them to `$INFRA_BASE_DIR/.env` and `make bootstrap` has been re-run to start `cloudflared-sync.service`.
+
+How routes get added after that is in [networking](../architecture/networking.md#public-the-cloudflare-tunnel).
+
+**Check:** `cloudflared tunnel list` shows the tunnel, and `systemctl --user status cloudflared.service` is active.
+
+## 3. GitHub runner and repository settings
+
+1. Repo → **Settings → Actions → Runners → New self-hosted runner** (Linux, x64). Run the `config.sh` command it shows, in `~/actions-runner` (bootstrap has already downloaded the runner there).
+2. Install it as a service so it survives reboots: `cd ~/actions-runner && sudo ./svc.sh install && sudo ./svc.sh start`. Don't use `./run.sh`: it dies with the terminal.
+3. Repo → **Settings → Secrets and variables → Actions**. The variables every deploy needs:
+
+| Variable | Example | Used for |
+|---|---|---|
+| `INFRA_BASE_DIR` | `/home/<you>/infra` | Where infra stacks are deployed. There's no default: a deploy fails if it is unset. |
+| `APP_BASE_DIR` | `/home/<you>/apps` | Where apps are deployed. Same rule. |
+| `HOST` | `example.com` | The domain every public hostname is built from |
+| `TUNNEL_NAME` | `tunnel` | The tunnel `cloudflared-sync` routes through |
+| `CLOUDFLARED_SYNC_ENABLED` | `true` | Turns on label-driven routing |
+
+Optional variables (`TS_TAILNET` for Tailscale, `*_SUBDOMAIN` overrides, the `*_PUBLIC` switches, backup retention) are described where they are used: [networking](../architecture/networking.md), [backups](../operations/backups.md). GitHub *secrets* hold only what has to exist before OpenBao does, or apart from it: `OPENBAO_UNSEAL_KEY`, `RENOVATE_TOKEN`, and the optional `TS_AUTHKEY` (for OpenBao's own sidecar) and `DISCORD_WEBHOOK_INFRA_ALERTS`. Everything else lives in OpenBao ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)).
+
+A deploy also writes `HOST` into the service's own `.env` on the host. The reason: at boot, `wsl-startup.sh` runs a bare `docker compose up -d` without the GitHub variables, and the compose files refuse to render a tunnel label with an empty `HOST`. Secrets that contain a hostname (for example `NEXTAUTH_URL`) are not derived from `HOST` and must be changed by hand.
+
+This repo is public and the runner is self-hosted. Never trigger a self-hosted job on `pull_request` ([ADR 001](../adrs/001-cicd-secrets-and-runner-trust-boundary.md)).
+
+**Check:** the runner shows **Idle** under Settings → Actions → Runners.
+
+## 4. First deploys
+
+Deploy in boot order, using **Actions → <workflow> → Run workflow**:
+
+1. *Deploy Infra - Scripts* (needs *Test Infra Scripts* green first) and *Deploy App - Scripts*
+2. *Deploy Infra - OpenBao*, then finish its manual setup ([README](../../self-host/infra/openbao/README.md))
+3. *Deploy Infra - Registry*
+4. *Deploy Infra - LiteLLM*, before dsh: dsh joins its network
+5. Everything else, in any order. A `build-*` workflow must have pushed an image before its `deploy-*` can pull it.
+
+Then re-run `make bootstrap` once more so it enables the units whose prerequisites now exist.
+
+**Check:** `docker ps` lists the containers, and the checks at the end of [boot](boot.md) pass. Reboot once (on WSL, reboot Windows without opening a terminal) and check again. A manual start working doesn't prove the boot chain works.
+
+## Running on WSL2
+
+Only for Ubuntu inside WSL2, which is what the author uses. Install it with [Microsoft's guide](https://learn.microsoft.com/en-us/windows/wsl/install), then follow the sections above as on any Ubuntu machine. These are the differences.
+
+### Start the VM at boot
 
 Windows doesn't start a WSL VM on its own. A Task Scheduler entry starts it at boot and keeps it alive. Once the VM is up, systemd inside it takes over. Run this in an **elevated** PowerShell:
 
@@ -57,51 +107,10 @@ Register-ScheduledTask -TaskName "WSL Startup" -Action $action -Trigger $trigger
 
 **Check:** after a reboot, without opening a terminal, `Get-ScheduledTask "WSL Startup"` shows `Running`. `Ready` means `wsl.exe` has exited and nothing is keeping the VM up.
 
-**If the distro used to have Docker Desktop's WSL integration**, its CLI plugins may still be dangling symlinks in `/usr/local/lib/docker/cli-plugins/` (the symptom is `docker: unknown command: docker compose`). Move that folder aside (`sudo mv /usr/local/lib/docker/cli-plugins /usr/local/lib/docker/cli-plugins.bak-desktop`) and reinstall `docker-compose-plugin` with apt.
+### Leftovers from Docker Desktop
 
-## 2. Cloudflare tunnel
+If the distro used to have Docker Desktop's WSL integration, its CLI plugins may still be dangling symlinks in `/usr/local/lib/docker/cli-plugins/` (the symptom is `docker: unknown command: docker compose`). Move that folder aside (`sudo mv /usr/local/lib/docker/cli-plugins /usr/local/lib/docker/cli-plugins.bak-desktop`) and reinstall `docker-compose-plugin` with apt.
 
-1. `cloudflared tunnel login`, then `cloudflared tunnel create <name>`. That writes a credentials JSON to `~/.cloudflared/`.
-2. Re-run `make bootstrap`. It writes `~/.cloudflared/config.yml`: the tunnel id, the credentials file, the `cloudflared-sync` marker block and a catch-all 404. It never overwrites an existing file.
-3. Set the repository variables `TUNNEL_NAME` and `CLOUDFLARED_SYNC_ENABLED=true` (section 3). They take effect once *Deploy Infra - Scripts* has written them to `$INFRA_BASE_DIR/.env` and `make bootstrap` has been re-run to start `cloudflared-sync.service`.
+### If Tailscale is installed on Windows
 
-How routes get added after that is in [networking](../architecture/networking.md#public-the-cloudflare-tunnel).
-
-**Check:** `cloudflared tunnel list` shows the tunnel, and `systemctl --user status cloudflared.service` is active.
-
-## 3. GitHub runner and repository settings
-
-1. Repo → **Settings → Actions → Runners → New self-hosted runner** (Linux, x64). Run the `config.sh` command it shows, in `~/actions-runner` (bootstrap has already downloaded the runner there).
-2. Install it as a service so it survives reboots: `cd ~/actions-runner && sudo ./svc.sh install && sudo ./svc.sh start`. Don't use `./run.sh`: it dies with the terminal.
-3. Repo → **Settings → Secrets and variables → Actions**. The variables every deploy needs:
-
-| Variable | Example | Used for |
-|---|---|---|
-| `INFRA_BASE_DIR` | `/home/yizhe/infra` | Where infra stacks are deployed. There's no default: a deploy fails if it is unset. |
-| `APP_BASE_DIR` | `/home/yizhe/apps` | Where apps are deployed. Same rule. |
-| `HOST` | `example.com` | The domain every public hostname is built from |
-| `TS_TAILNET` | `tail1234.ts.net` | The tailnet name for the owner-only services |
-| `TUNNEL_NAME` | `tunnel` | The tunnel `cloudflared-sync` routes through |
-| `CLOUDFLARED_SYNC_ENABLED` | `true` | Turns on label-driven routing |
-
-Optional variables (`*_SUBDOMAIN` overrides, the `*_PUBLIC` switches, backup retention) are described where they are used: [networking](../architecture/networking.md), [backups](../operations/backups.md). GitHub *secrets* hold only what has to exist before OpenBao does, or apart from it: `OPENBAO_UNSEAL_KEY` and `TS_AUTHKEY` (OpenBao's own), `DISCORD_WEBHOOK_INFRA_ALERTS` and `RENOVATE_TOKEN`. Everything else lives in OpenBao ([ADR 007](../adrs/007-openbao-instead-of-infisical.md)).
-
-A deploy also writes `HOST` into the service's own `.env` on the host. The reason: at boot, `wsl-startup.sh` runs a bare `docker compose up -d` without the GitHub variables, and the compose files refuse to render a tunnel label with an empty `HOST`. Secrets that contain a hostname (for example `NEXTAUTH_URL`) are not derived from `HOST` and must be changed by hand.
-
-This repo is public and the runner is self-hosted. Never trigger a self-hosted job on `pull_request` ([ADR 001](../adrs/001-cicd-secrets-and-runner-trust-boundary.md)).
-
-**Check:** the runner shows **Idle** under Settings → Actions → Runners.
-
-## 4. First deploys
-
-Deploy in boot order, using **Actions → <workflow> → Run workflow**:
-
-1. *Deploy Infra - Scripts* (needs *Test Infra Scripts* green first) and *Deploy App - Scripts*
-2. *Deploy Infra - OpenBao*, then finish its manual setup ([README](../../self-host/infra/openbao/README.md))
-3. *Deploy Infra - Registry*
-4. *Deploy Infra - LiteLLM*, before dsh: dsh joins its network
-5. Everything else, in any order. A `build-*` workflow must have pushed an image before its `deploy-*` can pull it.
-
-Then re-run `make bootstrap` once more so it enables the units whose prerequisites now exist.
-
-**Check:** `docker ps` lists the containers, and the checks at the end of [boot](boot.md) pass. Reboot once (on WSL, reboot Windows without opening a terminal) and check again. A manual start working doesn't prove the boot chain works.
+WSL then gives `eth0` an MTU of 1280. The sidecars' packets no longer fit, and `*.ts.net` stalls, but only from that PC. [`wsl-startup.sh`](../../self-host/infra/scripts/wsl-startup.sh) sets the MTU back to 1500 at every boot.

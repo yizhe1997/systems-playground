@@ -1,10 +1,12 @@
 # Troubleshooting
 
-Problems that have actually happened, what they look like, and the fix. Start from the logs: Grafana (`grafana.<tailnet>`) has every container's logs in Loki and host and container metrics in Prometheus. On the host, use `docker ps` and `docker logs <container>`.
+Problems that have actually happened, what they look like, and the fix. Start from the logs: Grafana (`http://localhost:3030` on the host) has every container's logs in Loki and host and container metrics in Prometheus. On the host, use `docker ps` and `docker logs <container>`.
 
 ## The host is down after a reboot
 
-On WSL, don't open Ubuntu to look around. Starting `wsl.exe` boots the VM and hides the fault. Check from Windows first:
+If the host is up but services aren't, see [boot](../setup/boot.md#check).
+
+**On WSL2,** the VM itself may not have started. Don't open Ubuntu to look around. Starting `wsl.exe` boots the VM and hides the fault. Check from Windows first:
 
 ```powershell
 Get-ScheduledTask "WSL Startup" | Select-Object State
@@ -12,13 +14,11 @@ Get-ScheduledTask "WSL Startup" | Select-Object State
 Get-ScheduledTaskInfo "WSL Startup" | Select-Object LastRunTime, LastTaskResult
 ```
 
-`State` should be `Running`. Afterwards, inside Ubuntu, `journalctl --list-boots` will show it: a boot that lasted only seconds means the VM started but nothing kept it alive ([host setup](../setup/host-setup.md#if-the-host-is-windowswsl2)). `wsl -l -v` can say `Running` only because Docker Desktop started its own distro, so don't trust it alone.
+`State` should be `Running`. Afterwards, inside Ubuntu, `journalctl --list-boots` will show it: a boot that lasted only seconds means the VM started but nothing kept it alive ([host setup](../setup/host-setup.md#start-the-vm-at-boot)). `wsl -l -v` can say `Running` only because Docker Desktop started its own distro, so don't trust it alone.
 
-If the VM is up but services aren't, see [boot](../setup/boot.md#check).
+## `*.ts.net` stalls, but only from the WSL2 host PC
 
-## `*.ts.net` stalls, but only from the host PC
-
-WSL's `eth0` MTU has dropped to 1280. `ip link show eth0` confirms it. `wsl-startup.sh` fixes this at boot. Until the next boot: `sudo ip link set dev eth0 mtu 1500` ([networking](../architecture/networking.md#the-wsl-mtu-fix)).
+WSL's `eth0` MTU has dropped to 1280. `ip link show eth0` confirms it. `wsl-startup.sh` fixes this at boot. Until the next boot: `sudo ip link set dev eth0 mtu 1500` ([why](../setup/host-setup.md#if-tailscale-is-installed-on-windows)).
 
 ## A public hostname doesn't answer
 
@@ -59,4 +59,4 @@ Open **Actions → Renovate** and read the latest run.
 
 ## Restoring data
 
-See [backups](backups.md). Restores are never a workflow, because they overwrite live data.
+See [backups](backups.md#restore).

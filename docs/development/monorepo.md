@@ -16,7 +16,7 @@ systems-playground/
 └── Makefile              make help
 ```
 
-What each stack is and who can reach it: [system overview](../architecture/overview.md).
+What each stack is: [infra](../../self-host/infra/README.md) and [apps](../../self-host/apps/README.md). Who can reach it: [system overview](../architecture/overview.md#who-can-reach-what).
 
 ## Rules
 
@@ -32,14 +32,14 @@ What each stack is and who can reach it: [system overview](../architecture/overv
 1. `make new-app slug=<slug> name="<Name>"`. This copies [`self-host/apps/_template/`](../../self-host/apps/_template/) and fills in the names. The template comes with empty `backend/`, `frontend/`, `contracts/`, `tests/` and `scripts/` folders; delete whichever ones the app doesn't need.
 2. Fill in `README.md`, `ARCHITECTURE.md`, `docker-compose.yml` and `.env.example`.
 3. Add build and deploy workflows. Copy Tradecraft's (`test-app-*` → `build-app-*` → `deploy-app-*`).
-4. Decide public or tailnet-only ([networking](../architecture/networking.md)), and add the app to the [overview](../architecture/overview.md) and the port map.
+4. Decide public or owner-only ([networking](../architecture/networking.md)). Add the app to the [apps list](../../self-host/apps/README.md), the [overview](../architecture/overview.md#who-can-reach-what) and the [port map](../architecture/networking.md#host-port-map).
 
 ## Adding an infra service
 
 1. `make new-infra slug=<slug> name="<Name>"`. This scaffolds `self-host/infra/<slug>/` and `.github/workflows/deploy-infra-<slug>.yml` (with OpenBao secrets and the fail-fast checks).
 2. Fill in `docker-compose.yml`, `README.md` and `.env.example`. Pin the image.
 3. The boot script discovers it automatically.
-4. Add it to the [overview](../architecture/overview.md) and the [port map](../architecture/networking.md#host-port-map).
+4. Add it to the [infra list](../../self-host/infra/README.md), the [overview](../architecture/overview.md#who-can-reach-what) and the [port map](../architecture/networking.md#host-port-map).
 
 ## Moving an app out
 

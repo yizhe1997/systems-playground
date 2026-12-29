@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'self-host/infra/seaweedfs/**'
+      - '!self-host/infra/seaweedfs/**/*.md'
       - '.github/workflows/deploy-infra-seaweedfs.yml'
   # Rotation (self-host/infra/openbao/README.md#rotation): every week, and by hand with "Rotate
   # secrets" ticked, the deploy first has OpenBao replace SEAWEEDFS_ADMIN_PASSWORD, then restarts

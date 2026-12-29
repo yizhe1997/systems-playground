@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - "self-host/infra/n8n/**"
+      - "!self-host/infra/n8n/**/*.md"
       - ".github/workflows/build-infra-n8n.yml"
   workflow_dispatch: # Allows manual triggering from the GitHub Actions UI
 

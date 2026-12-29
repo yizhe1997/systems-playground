@@ -8,4 +8,4 @@ Describe the service and why it needs to be platform-wide infra rather than a pr
 
 ## Deploy
 
-Deployed automatically by `.github/workflows/deploy-infra-<infra-slug>.yml` whenever `self-host/infra/<infra-slug>/**` changes on `main`. Also started on host boot: `self-host/infra/scripts/wsl-startup.sh` auto-discovers any `self-host/infra/*/docker-compose.yml`, so no separate registration step is needed there.
+Deployed automatically by `.github/workflows/deploy-infra-<infra-slug>.yml` whenever `self-host/infra/<infra-slug>/**` changes on `main`.

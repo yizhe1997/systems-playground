@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'self-host/infra/penpot/**'
+      - '!self-host/infra/penpot/**/*.md'
       - '.github/workflows/deploy-infra-penpot.yml'
   # Rotation (self-host/infra/openbao/README.md#rotation): every Saturday, and by hand with "Rotate
   # secrets" ticked, the deploy first has OpenBao change the Postgres password, then restarts Penpot

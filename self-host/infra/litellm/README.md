@@ -9,7 +9,7 @@ One gateway that other stacks call instead of holding tokens themselves. Today i
 | `litellm` | `ghcr.io/berriai/litellm` (pinned) | The hub. Admin UI and API on host loopback `127.0.0.1:4010`. |
 | `db` | `postgres:16-alpine` | Servers, keys and settings, with the tool tokens encrypted by the salt key. Dumped nightly with the infra backup ([backups](../../../docs/operations/backups.md)). |
 | `mcp-grafana` | `grafana/mcp-grafana` (pinned) | Grafana's read-only MCP server, reached only by the hub (see below). |
-| `ts-litellm` | `tailscale/tailscale` (pinned) | Serves the UI and API to your tailnet only, at `https://litellm.<tailnet>.ts.net` ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)). |
+| `ts-litellm` | `tailscale/tailscale` (pinned) | Optional access over Tailscale: serves the UI and API to your tailnet only, at `https://litellm.<tailnet>.ts.net` ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)). |
 
 ## How clients reach it
 
@@ -27,7 +27,7 @@ Clients today: [dsh](../dsh/README.md#mcp-tools) (MCP, linked by its deploy).
 
 ## Setup
 
-Secrets in OpenBao (`secret/infra`); the deploy fails without any of them:
+Secrets in OpenBao (`secret/infra`). The deploy fails if a required one is missing:
 
 | Secret | What |
 |---|---|
@@ -36,7 +36,7 @@ Secrets in OpenBao (`secret/infra`); the deploy fails without any of them:
 | `LITELLM_DB_PASSWORD` | The database password, only until the first rotation: after that OpenBao owns it and changes it weekly, and this copy can be deleted. |
 | `GRAFANA_SERVICE_ACCOUNT_TOKEN` | Token of a **Viewer** service account in Grafana. |
 | `MCP_GRAFANA_SERVER_TOKEN` | Any random value (`openssl rand -hex 32`) the hub presents to `mcp-grafana`. |
-| `TS_AUTHKEY` | First join of the sidecar only ([tailnet setup](../../../docs/architecture/networking.md#tailscale-one-time-setup)). |
+| `TS_AUTHKEY` | Optional, only for access over Tailscale. Used on the sidecar's first join ([tailnet setup](../../../docs/architecture/networking.md#tailscale-one-time-setup)). |
 
 Deployed by [`deploy-infra-litellm.yml`](../../../.github/workflows/deploy-infra-litellm.yml) on a push that changes this folder. Optional: `LITELLM_PORT` (host port, default 4010), `GRAFANA_MCP_URL` (default `http://host.docker.internal:3030`).
 
@@ -90,8 +90,6 @@ curl -X POST http://127.0.0.1:4010/v1/mcp/server -H "Authorization: Bearer $LITE
 **Grafana through the hub.** The `mcp-grafana` service runs Grafana's official MCP server as a read-only network service (`--disable-write`, which also removes the raw-SQL tools), on the edge network only, so no client can reach it directly. It needs two secrets in OpenBao, and the deploy fails without them: `GRAFANA_SERVICE_ACCOUNT_TOKEN`, a token for a **Viewer** service account (Grafana, Administration, Users and access, Service accounts) so Grafana itself refuses writes, and `MCP_GRAFANA_SERVER_TOKEN`, a random value (`openssl rand -hex 32`) that the hub presents to it. Then register it in the hub: name `grafana_personal`, URL `http://mcp-grafana:8000/mcp`, authentication bearer token set to `MCP_GRAFANA_SERVER_TOKEN`, and limit the tools per key as you do for the others. It reaches Grafana at `http://host.docker.internal:3030` (the observability stack's published port); override with `GRAFANA_MCP_URL`. Checked on a scratch network with fake tokens: 401 without or with a wrong token, 200 with the right one, 62 tools, no write tools, usage reporting to Grafana Labs switched off. Not checked against your real Grafana with a real token.
 
 **OAuth sign-in for tool servers (Atlassian, Slack).** These sign in through a browser, and the hub rejects the redirect unless it knows its own origin: Tailscale Serve ends TLS, so inside the container the hub only sees http. The compose file therefore sets `PROXY_BASE_URL` to `https://litellm.<TS_TAILNET>` when `TS_TAILNET` is set. Always open the hub from that address when you click Connect. The redirect happens in your browser, which is on the tailnet, so the provider never has to reach the hub. Not yet checked with a real Atlassian sign-in on the Tailscale name.
-
-Known gaps: the database (`litellm_db_data`) is not backed up, same as `dsh_home`; the hub uses about 650 MB of memory; LiteLLM is pinned and updates are manual.
 
 **Checked on a throwaway stack with fake secrets** (not on the live host): a client reaches `litellm` but not its database or the internet; a client key can use tools but gets 401/403 on adding servers, minting or listing keys; its server listing shows only the servers it was granted and no token values; a caller-supplied `x-mcp-<server>-authorization` header **replaces** the configured upstream token for that call, so rely on `allowed_tools`, per-key permissions and a scoped token, never on a header the hub injects.
 

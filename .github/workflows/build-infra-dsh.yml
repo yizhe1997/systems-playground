@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - "self-host/infra/dsh/**"
+      - "!self-host/infra/dsh/**/*.md"
       - ".github/workflows/build-infra-dsh.yml"
   workflow_dispatch: # Allows manual triggering from the GitHub Actions UI
 

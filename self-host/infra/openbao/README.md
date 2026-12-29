@@ -2,7 +2,7 @@
 
 Open-source secrets manager (the community fork of HashiCorp Vault), which replaced Infisical. **Why we moved:** [ADR 007](../../../docs/adrs/007-openbao-instead-of-infisical.md). See the [system overview](../../../docs/architecture/overview.md).
 
-- **UI and API:** `https://openbao.<TS_TAILNET>` (tailnet only), and `http://127.0.0.1:8200` on the host for deploy jobs.
+- **UI and API:** `http://127.0.0.1:8200` on the host, which is also what deploy jobs use. With [Tailscale](../../../docs/architecture/networking.md#without-tailscale) set up, also `https://openbao.<TS_TAILNET>` from your other devices.
 - **Storage:** built-in Raft on the `openbao_data` volume. Single node.
 - **Unsealing:** automatic, with a static key (`seal "static"`). The key is the GitHub secret `OPENBAO_UNSEAL_KEY`, written to `.env` at deploy, so a reboot or redeploy needs nobody to unseal it.
 - **How deploy jobs log in:** with GitHub's own OIDC token (JWT auth, role `deploy`), bound to this repo's `main` branch. No OpenBao credential is stored in GitHub.
@@ -19,7 +19,7 @@ Each step is yours, because each one handles a key. Claude never sees them.
    ```
    It prints one **recovery key** and the **root token**. Save both in your password manager. The recovery key can't unseal anything; you need it to make a new root token later.
 4. **Configure.** Run `bash ~/infra/openbao/setup.sh` and paste the root token when asked. It enables KV v2 at `secret/`, GitHub login and the database feature, and creates the `deploy` and `rotate` logins (see [who can do what](#who-can-do-what)). It's safe to run again.
-5. Open the UI on the tailnet and sign in with the root token to check it.
+5. Open the UI and sign in with the root token to check it.
 
 ## Changing a secret
 

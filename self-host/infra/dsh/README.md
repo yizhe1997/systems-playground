@@ -38,9 +38,9 @@ Open the launch URL once per browser; it is exchanged for a 30-day session cooki
 
 ## Reaching it from your devices (Tailscale)
 
-dsh is never on the public internet. Its Tailscale sidecar (`ts-dsh`) joins your tailnet as its own device and serves HTTPS only to devices signed in to your tailnet, at `https://dsh.<tailnet>.ts.net`. The reasoning is in [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md). Until `TS_TAILNET` is set, it stays on the host loopback only.
+dsh is never on the public internet. On the host it is at `http://127.0.0.1:3080`. Tailscale is optional, for reaching it from your other devices: its Tailscale sidecar (`ts-dsh`) joins your tailnet as its own device and serves HTTPS only to devices signed in to your tailnet, at `https://dsh.<tailnet>.ts.net`. The reasoning is in [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md). Until `TS_TAILNET` is set, it stays on the host loopback only.
 
-Setup: do the [one-time tailnet setup](../../../docs/architecture/networking.md#tailscale-one-time-setup) (account, MagicDNS and HTTPS, the `tag:selfhost` policy, `TS_AUTHKEY`, `TS_TAILNET`), then run *Deploy Infra - dsh*. The device `dsh` appears in the Tailscale admin console. To check: from a tailnet device, `curl -s -o /dev/null -w "%{http_code}\n" https://dsh.<tailnet>.ts.net/` gives `401` (dsh's own cookie gate). From a device that is not on the tailnet, the name doesn't resolve at all.
+Setup: do the [one-time tailnet setup](../../../docs/architecture/networking.md#tailscale-one-time-setup), then run *Deploy Infra - dsh*. The device `dsh` appears in the Tailscale admin console. To check: from a tailnet device, `curl -s -o /dev/null -w "%{http_code}\n" https://dsh.<tailnet>.ts.net/` gives `401` (dsh's own cookie gate). From a device that is not on the tailnet, the name doesn't resolve at all.
 
 dsh trusts the Host `dsh.<TS_TAILNET>` (`DSH_TRUSTED_HOSTS`) and binds its cookie to it, so open dsh by that name. Serve passes the browser's Host through, which `/api` answering `401` rather than `403` confirms.
 
@@ -48,16 +48,16 @@ dsh trusts the Host `dsh.<TS_TAILNET>` (`DSH_TRUSTED_HOSTS`) and binds its cooki
 
 dsh generates a new launch URL every time it starts (it is reusable until the next restart, not single-use), and you need one only for a new browser (or after the 30-day cookie expires). Two ways to get it:
 
-- **On the host or from Windows:**
+- **On the host:**
 
 ```bash
-wsl -e bash -c "cd ~/infra/dsh && sh link.sh"
+cd ~/infra/dsh && sh link.sh
 ```
 
   It prints the Tailscale `https://dsh.<tailnet>.ts.net` link when `TS_TAILNET` is set, otherwise the loopback one. `sh link.sh local` forces the loopback link.
 - **From anywhere (GitHub or Discord):** run the *dsh - Send Launch Link* workflow (Actions → Run workflow, from the website or mobile app). The link is posted to a private Discord channel and masked in the public run log. When `TS_TAILNET` is set the message carries two links with the same token: the Tailscale one for any device on your tailnet, and a loopback one (`http://127.0.0.1:…`) that only works in a browser on the host machine, as the fallback for model and settings editing. It needs a Discord webhook URL stored in OpenBao as `DSH_LINK_WEBHOOK_URL`.
 
-Either way the link is a credential. It is useless on a device that is not on your tailnet, and it stops working when dsh next restarts (until then it can be reused), so keep the Discord channel private.
+Either way the link is a credential. It is useless on a device that can't reach dsh, and it stops working when dsh next restarts (until then it can be reused), so keep the Discord channel private.
 
 ## MCP tools
 
@@ -91,11 +91,11 @@ Upstream dsh enables host settings (Settings → Models, the provider directory,
 Since 0.3.0, upstream dropped that check for Settings → Models and the provider directory; only the General page still has it. The image therefore patches that one client-side check at build time (`patch-remote-settings.js`, run from the `Dockerfile`). Checked against a non-loopback hostname: the unpatched image reproduces the error, the patched one loads Settings → Models with the seeded providers, and a settings change made from that page is written to `settings.yaml`. Every request still has to come from your tailnet, pass the trusted-host fence and dsh's session cookie, and the agent can already edit `settings.yaml` itself (same user, writable volume), so this removes no protection.
 
 - **On a dsh upgrade** the patch fails the image build unless each expected line is present exactly once. Then review the new upstream code and update the script, or drop the patch if upstream has lifted the restriction.
-- **Fallback if it ever stops working:** the loopback link. `sh link.sh local` prints it (from Windows: `wsl -e bash -c "cd ~/infra/dsh && sh link.sh local"`), and the *dsh - Send Launch Link* workflow includes it in the Discord message. Open it in a browser on the host machine. Settings are stored in the `dsh_home` volume, so they apply to every browser.
+- **Fallback if it ever stops working:** the loopback link. `sh link.sh local` prints it, and the *dsh - Send Launch Link* workflow includes it in the Discord message. Open it in a browser on the host machine. Settings are stored in the `dsh_home` volume, so they apply to every browser.
 
 ## Workspaces and uploads
 
-The workspace picker browses the **server's** filesystem, so folders on your own device are not visible to it. Whatever the agent may touch is bind-mounted from `DSH_WORKSPACES_DIR` (default `./workspaces`, on the host `~/infra/dsh/workspaces`) at `/workspace`. Put or clone the repos you want worked on there; on the WSL host that folder is also reachable from Windows at `\\wsl.localhost\Ubuntu\home\yizhe\infra\dsh\workspaces`. Get changes back to your dev checkout with git.
+The workspace picker browses the **server's** filesystem, so folders on your own device are not visible to it. Whatever the agent may touch is bind-mounted from `DSH_WORKSPACES_DIR` (default `./workspaces`, on the host `~/infra/dsh/workspaces`) at `/workspace`. Put or clone the repos you want worked on there. Get changes back to your dev checkout with git.
 
 The container's root filesystem is read-only, so the only writable places are `/workspace`, the `dsh_home` volume and `/tmp`. `HOME` is set to `/workspace`, so the picker starts there and `git`/`npm` keep their dotfiles and caches in that folder (`.gitconfig`, `.npm`, ...). Creating a folder anywhere else, for example under `/home/node`, fails with `EROFS: read-only file system`.
 

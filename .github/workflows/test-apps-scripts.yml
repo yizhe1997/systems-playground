@@ -22,6 +22,7 @@ on:
     branches: [main]
     paths:
       - 'self-host/apps/scripts/**'
+      - '!self-host/apps/scripts/**/*.md'
       - 'scripts/tests/test-apps-startup-shutdown.bats'
       - 'scripts/tests/test-apps-backup-restore.bats'
       - 'scripts/tests/vendor/**'
@@ -29,6 +30,7 @@ on:
   pull_request:
     paths:
       - 'self-host/apps/scripts/**'
+      - '!self-host/apps/scripts/**/*.md'
       - 'scripts/tests/test-apps-startup-shutdown.bats'
       - 'scripts/tests/test-apps-backup-restore.bats'
       - 'scripts/tests/vendor/**'

@@ -22,7 +22,7 @@ Seven services. Loki/Prometheus/cAdvisor/node-exporter/Grafana are all on this p
 
 Grafana ships with both datasources pre-wired (provisioned from `grafana/provisioning/`), but not every dashboard — importing the rest is a two-minute manual step, same category as `cloudflared tunnel login` elsewhere in this repo (genuinely one-time, not worth scripting):
 
-1. Log into Grafana (`http://localhost:3030` on the host, or `https://grafana.<tailnet>.ts.net` from your other devices through the `ts-grafana` sidecar, [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md); also `https://grafana.<HOST>` if the repo variable `GRAFANA_PUBLIC=true`), `admin` / the current `GRAFANA_ADMIN_PASSWORD` in OpenBao. It changes every Sunday 01:00 UTC ([rotation](../openbao/README.md#rotation)), and every deploy sets Grafana's admin password back to the OpenBao value, so a password changed in Grafana's UI does not last.
+1. Log into Grafana (`http://localhost:3030` on the host, or, if you use Tailscale, `https://grafana.<tailnet>.ts.net` from your other devices through the `ts-grafana` sidecar, [ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md); also `https://grafana.<HOST>` if the repo variable `GRAFANA_PUBLIC=true`), `admin` / the current `GRAFANA_ADMIN_PASSWORD` in OpenBao. It changes every Sunday 01:00 UTC ([rotation](../openbao/README.md#rotation)), and every deploy sets Grafana's admin password back to the OpenBao value, so a password changed in Grafana's UI does not last.
 2. **Dashboards → New → Import**, enter dashboard ID `14282` (cAdvisor / Docker Container & Host Metrics) — covers per-container resource usage.
 3. For logs: **Explore** → select the **Loki** datasource → query `{container=~".+"}` to confirm logs are flowing, then build/save a dashboard panel as needed.
 
@@ -65,7 +65,10 @@ Then set `AI_SERVER_HOST` in OpenBao (`secret/infra`) to the AI server's LAN add
 
 ## Systems playground cost
 
-The **Systems Playground Cost** dashboard turns power into ringgit for both machines: this host (a GMKtec NucBox K6) and the [AI server](#ai-server-hardware). It shows today, the last 7 days, any period you pick and each day, then splits the NucBox by app and the AI server by card.
+> [!NOTE]
+> This dashboard is built around the author's own hardware (a GMKtec NucBox K6 running WSL2) and electricity price. The rest of the stack doesn't need it.
+
+The **Systems Playground Cost** dashboard turns power into ringgit for both machines: the NucBox and the [AI server](#ai-server-hardware). It shows today, the last 7 days, any period you pick and each day, then splits the NucBox by app and the AI server by card.
 
 Three boxes at the top set the assumptions. A change there lasts for that visit; to change a default, edit `systems-playground-cost.json`.
 
@@ -103,6 +106,6 @@ Mimir (long-term metrics storage beyond Prometheus's local retention) stays defe
 
 ## Deploy
 
-Deployed automatically by [`.github/workflows/deploy-infra-observability.yml`](../../../.github/workflows/deploy-infra-observability.yml) whenever `self-host/infra/observability/**` changes on `main` — copies the whole directory (compose file, `loki-config.yaml`, `promtail-config.yaml`, `prometheus.yml`, `tempo.yaml`, `grafana/provisioning/`) to the host, then `docker compose up -d`. Also started on host boot: `self-host/infra/scripts/wsl-startup.sh` auto-discovers any `self-host/infra/*/docker-compose.yml`, so no separate registration step is needed there.
+Deployed automatically by [`.github/workflows/deploy-infra-observability.yml`](../../../.github/workflows/deploy-infra-observability.yml) whenever `self-host/infra/observability/**` changes on `main` — copies the whole directory (compose file, `loki-config.yaml`, `promtail-config.yaml`, `prometheus.yml`, `tempo.yaml`, `grafana/provisioning/`) to the host, then `docker compose up -d`.
 
 **Before first deploy:** set `GRAFANA_ADMIN_PASSWORD` in OpenBao (same mechanism as every other infra secret — see [ADR 007](../../../docs/adrs/007-openbao-instead-of-infisical.md)). Weekly rotation replaces it after that. No fallback default — the deploy fails loudly if it's missing, deliberately, same convention as `REGISTRY_HOST`/`REGISTRY_USERNAME`/`REGISTRY_PASSWORD`.

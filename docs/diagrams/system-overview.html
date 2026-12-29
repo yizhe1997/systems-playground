@@ -7625,7 +7625,7 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="The host: WSL2 Ubuntu, native Docker" x="394" y="23" width="591" height="636" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="The host: Ubuntu + Docker" x="394" y="23" width="591" height="636" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
@@ -7723,8 +7723,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="108" y="231" class="t-muted" font-size="11" text-anchor="start" data-card-width="164">DNS + tunnel edge</text>
         </g>
 
-        <g id="node-cloudflared" data-node-id="cloudflared" data-node-detail="cloudflared-sync.sh reads cloudflare.tunnel.hostname/port labels every 30 s and writes the ingress rules and DNS records." data-node-label="cloudflared" tabindex="0" role="button" aria-label="Focus cloudflared, Routes from compose labels, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Routes from compose labels" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>cloudflared · Routes from compose labels · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-cloudflared" data-node-id="cloudflared" data-node-detail="cloudflared-sync.sh reads cloudflare.tunnel.hostname/port labels every 30 s and writes the ingress rules and DNS records." data-node-label="cloudflared" tabindex="0" role="button" aria-label="Focus cloudflared, Routes from compose labels, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Routes from compose labels" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>cloudflared · Routes from compose labels · The host: Ubuntu + Docker</title>
           <rect x="424" y="305" width="208" height="72" rx="8" class="c-mask"/>
           <rect x="424" y="305" width="208" height="72" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="gateway" class="semantic-sigil s-backend" transform="translate(436 333) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7734,19 +7734,19 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="462" y="357" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="462" dy="-8">Routes from </tspan><tspan x="462" dy="16">compose labels</tspan></text>
         </g>
 
-        <g id="node-sidecars" data-node-id="sidecars" data-node-detail="tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)." data-node-label="Tailscale sidecars" tabindex="0" role="button" aria-label="Focus Tailscale sidecars, One tailnet device per service, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="security" data-node-sublabel="One tailnet device per service" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Tailscale sidecars · One tailnet device per service · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-sidecars" data-node-id="sidecars" data-node-detail="tailscale/tailscale containers, userspace networking, no capabilities, tag:selfhost; Serve proxies HTTPS to the service by compose name (ADR 005)." data-node-label="Tailscale sidecars" tabindex="0" role="button" aria-label="Focus Tailscale sidecars, Optional, one per service, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="security" data-node-sublabel="Optional, one per service" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Tailscale sidecars · Optional, one per service · The host: Ubuntu + Docker</title>
           <rect x="747" y="53" width="208" height="72" rx="8" class="c-mask"/>
           <rect x="747" y="53" width="208" height="72" rx="8" class="c-security" data-animate="node" style="--step:4" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="lock" class="semantic-sigil s-security" transform="translate(759 81) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
             <rect x="2.5" y="7" width="11" height="7.5" rx="1.8"/><path d="M5 7V4.5a3 3 0 0 1 6 0V7m-3 3v1.6"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="785" y="81" class="t-primary" font-size="13.5" font-weight="600" text-anchor="start" data-card-width="164">Tailscale sidecars</text>
-          <text data-detail="context" x="785" y="105" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="785" dy="-8">One tailnet </tspan><tspan x="785" dy="16">device per service</tspan></text>
+          <text data-detail="context" x="785" y="105" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="785" dy="-8">Optional, </tspan><tspan x="785" dy="16">one per service</tspan></text>
         </g>
 
-        <g id="node-public" data-node-id="public" data-node-label="Public services" tabindex="0" role="button" aria-label="Focus Public services, Portfolio, Tradecraft, health, S3 API, memory API, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Portfolio, Tradecraft, health, S3 API, memory API" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Public services · Portfolio, Tradecraft, health, S3 API, memory API · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-public" data-node-id="public" data-node-label="Public services" tabindex="0" role="button" aria-label="Focus Public services, Portfolio, Tradecraft, health, S3 API, memory API, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Portfolio, Tradecraft, health, S3 API, memory API" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Public services · Portfolio, Tradecraft, health, S3 API, memory API · The host: Ubuntu + Docker</title>
           <rect x="424" y="431" width="208" height="88" rx="8" class="c-mask"/>
           <rect x="424" y="431" width="208" height="88" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="server" class="semantic-sigil s-backend" transform="translate(436 467) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7756,8 +7756,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="462" y="491" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="462" dy="-16">Portfolio, </tspan><tspan x="462" dy="16">Tradecraft, health, </tspan><tspan x="462" dy="16">S3 API, memory API</tspan></text>
         </g>
 
-        <g id="node-private" data-node-id="private" data-node-label="Owner-only services" tabindex="0" role="button" aria-label="Focus Owner-only services, dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Owner-only services · dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-private" data-node-id="private" data-node-label="Owner-only services" tabindex="0" role="button" aria-label="Focus Owner-only services, dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Owner-only services · dsh, LiteLLM, Grafana, Penpot, n8n, OpenBao UI · The host: Ubuntu + Docker</title>
           <rect x="747" y="179" width="208" height="72" rx="8" class="c-mask"/>
           <rect x="747" y="179" width="208" height="72" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="server" class="semantic-sigil s-backend" transform="translate(759 207) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7767,8 +7767,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="785" y="231" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="785" dy="-8">dsh, LiteLLM, Grafana, </tspan><tspan x="785" dy="16">Penpot, n8n, OpenBao UI</tspan></text>
         </g>
 
-        <g id="node-openbao" data-node-id="openbao" data-node-label="OpenBao" tabindex="0" role="button" aria-label="Focus OpenBao, Secrets, rotated weekly, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="security" data-node-sublabel="Secrets, rotated weekly" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>OpenBao · Secrets, rotated weekly · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-openbao" data-node-id="openbao" data-node-label="OpenBao" tabindex="0" role="button" aria-label="Focus OpenBao, Secrets, rotated weekly, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="security" data-node-sublabel="Secrets, rotated weekly" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>OpenBao · Secrets, rotated weekly · The host: Ubuntu + Docker</title>
           <rect x="747" y="573" width="208" height="66" rx="8" class="c-mask"/>
           <rect x="747" y="573" width="208" height="66" rx="8" class="c-security" data-animate="node" style="--step:7" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="key" class="semantic-sigil s-security" transform="translate(759 598) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7778,8 +7778,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="785" y="622" class="t-muted" font-size="11" text-anchor="start" data-card-width="164">Secrets, rotated weekly</text>
         </g>
 
-        <g id="node-registry" data-node-id="registry" data-node-label="Registry" tabindex="0" role="button" aria-label="Focus Registry, Images built by CI, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="database" data-node-sublabel="Images built by CI" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Registry · Images built by CI · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-registry" data-node-id="registry" data-node-label="Registry" tabindex="0" role="button" aria-label="Focus Registry, Images built by CI, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="database" data-node-sublabel="Images built by CI" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Registry · Images built by CI · The host: Ubuntu + Docker</title>
           <rect x="424" y="573" width="208" height="66" rx="8" class="c-mask"/>
           <rect x="424" y="573" width="208" height="66" rx="8" class="c-database" data-animate="node" style="--step:8" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="bucket" class="semantic-sigil s-database" transform="translate(436 598) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7789,8 +7789,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="462" y="622" class="t-muted" font-size="11" text-anchor="start" data-card-width="164">Images built by CI</text>
         </g>
 
-        <g id="node-volumes" data-node-id="volumes" data-node-label="Docker volumes" tabindex="0" role="button" aria-label="Focus Docker volumes, Postgres, SQLite, S3 objects, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="database" data-node-sublabel="Postgres, SQLite, S3 objects" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Docker volumes · Postgres, SQLite, S3 objects · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-volumes" data-node-id="volumes" data-node-label="Docker volumes" tabindex="0" role="button" aria-label="Focus Docker volumes, Postgres, SQLite, S3 objects, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="database" data-node-sublabel="Postgres, SQLite, S3 objects" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Docker volumes · Postgres, SQLite, S3 objects · The host: Ubuntu + Docker</title>
           <rect x="424" y="179" width="208" height="72" rx="8" class="c-mask"/>
           <rect x="424" y="179" width="208" height="72" rx="8" class="c-database" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(436 207) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7801,8 +7801,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="462" y="231" class="t-muted" font-size="11" text-anchor="start" data-card-width="164"><tspan x="462" dy="-8">Postgres, </tspan><tspan x="462" dy="16">SQLite, S3 objects</tspan></text>
         </g>
 
-        <g id="node-backups" data-node-id="backups" data-node-label="Nightly backups" tabindex="0" role="button" aria-label="Focus Nightly backups, Same disk, 14 days, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="database" data-node-sublabel="Same disk, 14 days" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Nightly backups · Same disk, 14 days · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-backups" data-node-id="backups" data-node-label="Nightly backups" tabindex="0" role="button" aria-label="Focus Nightly backups, Same disk, 14 days, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="database" data-node-sublabel="Same disk, 14 days" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Nightly backups · Same disk, 14 days · The host: Ubuntu + Docker</title>
           <rect x="424" y="56" width="208" height="66" rx="8" class="c-mask"/>
           <rect x="424" y="56" width="208" height="66" rx="8" class="c-database" data-animate="node" style="--step:12" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(436 81) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7813,8 +7813,8 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
           <text data-detail="context" x="462" y="105" class="t-muted" font-size="11" text-anchor="start" data-card-width="164">Same disk, 14 days</text>
         </g>
 
-        <g id="node-runner" data-node-id="runner" data-node-label="Actions runner" tabindex="0" role="button" aria-label="Focus Actions runner, Self-hosted, on the host, The host: WSL2 Ubuntu, native Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Self-hosted, on the host" data-node-context="The host: WSL2 Ubuntu, native Docker" data-node-card="">
-          <title>Actions runner · Self-hosted, on the host · The host: WSL2 Ubuntu, native Docker</title>
+        <g id="node-runner" data-node-id="runner" data-node-label="Actions runner" tabindex="0" role="button" aria-label="Focus Actions runner, Self-hosted, on the host, The host: Ubuntu + Docker" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Self-hosted, on the host" data-node-context="The host: Ubuntu + Docker" data-node-card="">
+          <title>Actions runner · Self-hosted, on the host · The host: Ubuntu + Docker</title>
           <rect x="747" y="439" width="208" height="72" rx="8" class="c-mask"/>
           <rect x="747" y="439" width="208" height="72" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="terminal" class="semantic-sigil s-backend" transform="translate(759 467) scale(1)"><rect class="sigil-badge" x="-4" y="-4" width="24" height="24" rx="6.5"/>
@@ -7921,9 +7921,9 @@ c6 · github → runner · push / workflow_run jobs — Never pull_request: a fo
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="The host: WSL2 Ubuntu, native Docker">
-          <rect data-graph-role="structural-frame-label-mask" x="398" y="27" width="204.4" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="402" y="38.57" class="t-cloud" font-size="10.2" textLength="196.4" lengthAdjust="spacingAndGlyphs" font-weight="600">The host: WSL2 Ubuntu, native Docker</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="The host: Ubuntu + Docker">
+          <rect data-graph-role="structural-frame-label-mask" x="398" y="27" width="145" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="402" y="38.57" class="t-cloud" font-size="10.2" textLength="137" lengthAdjust="spacingAndGlyphs" font-weight="600">The host: Ubuntu + Docker</text>
         </g>
 
         <!-- Legend -->
