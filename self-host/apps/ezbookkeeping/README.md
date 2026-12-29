@@ -2,7 +2,7 @@
 
 [ezBookkeeping](https://github.com/mayswind/ezbookkeeping): personal expense tracking, with receipt photos read by a self-hosted model and an MCP endpoint for agents. Third-party image, SQLite, one container.
 
-Owner-only, at `https://ezbookkeeping.<TS_TAILNET>` ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)).
+Owner-only: `http://localhost:18087` on the host, or `https://ezbookkeeping.<TS_TAILNET>` if you use Tailscale ([ADR 005](../../../docs/adrs/005-tailscale-for-owner-only-services.md)). The deploy sets the app's own address to the Tailscale one when `TS_TAILNET` is set.
 
 ## Deploy
 

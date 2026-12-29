@@ -1,5 +1,6 @@
 # Production override. deploy-app-ezbookkeeping.yml installs it on the host as docker-compose.override.yml.
-# Owner-only: reached over Tailscale at https://ezbookkeeping.<TS_TAILNET> (ADR 005), never through the tunnel.
+# Owner-only (ADR 005): on the host loopback, and over Tailscale at https://ezbookkeeping.<TS_TAILNET> if it is set up.
+# Never through the tunnel.
 
 services:
   ezbookkeeping:
