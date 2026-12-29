@@ -86,11 +86,15 @@ jobs:
           echo "🔄 Restarting penpot..."
           docker compose pull
           docker compose up -d
+          # The frontend nginx resolves the backend address only at startup, so it answers 502 after
+          # a rotation recreates the backend with a new IP. Restart it on every deploy.
+          docker compose restart penpot-frontend
           # The backend has no container healthcheck, so wait for its /readyz, which queries the
-          # database: a wrong password fails the deploy here instead of going unnoticed.
+          # database, and ask through the frontend: a wrong password or a broken proxy fails the
+          # deploy here instead of going unnoticed.
           for i in $(seq 1 36); do
-            docker exec penpot-penpot-backend-1 curl -sf -o /dev/null http://localhost:6060/readyz && break
-            [ "$i" = 36 ] && { echo "❌ penpot backend not ready after 3 minutes"; docker compose logs --tail 30 penpot-backend; exit 1; }
+            docker exec penpot-penpot-backend-1 curl -sf -o /dev/null http://penpot-frontend:8080/readyz && break
+            [ "$i" = 36 ] && { echo "❌ penpot not ready after 3 minutes"; docker compose logs --tail 30 penpot-frontend penpot-backend; exit 1; }
             sleep 5
           done
           echo "✅ penpot deployed at $PUBLIC_URI"
