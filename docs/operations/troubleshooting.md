@@ -20,6 +20,10 @@ Get-ScheduledTaskInfo "WSL Startup" | Select-Object LastRunTime, LastTaskResult
 
 WSL's `eth0` MTU has dropped to 1280. `ip link show eth0` confirms it. `wsl-startup.sh` fixes this at boot. Until the next boot: `sudo ip link set dev eth0 mtu 1500` ([why](../setup/host-setup.md#if-tailscale-is-installed-on-windows)).
 
+## The AI server's GPU numbers are missing
+
+`journalctl -u nvidia_gpu_exporter -n 5` on the AI server says `ERROR_LIB_RM_VERSION_MISMATCH`: Ubuntu updated the NVIDIA driver while the old one was still loaded. The models that are already running keep working. Reboot the server.
+
 ## A public hostname doesn't answer
 
 1. The container must be running and have both `cloudflare.tunnel.hostname` and `cloudflare.tunnel.port` labels: `docker inspect <container> --format '{{json .Config.Labels}}'`.

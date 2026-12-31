@@ -1,0 +1,30 @@
+name: Test AI Server Power
+
+# GitHub-hosted runner, so it is safe on pull_request (ADR 001). Same file as `make test-infra` runs locally.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'self-host/infra/ai-server-power/**'
+      - '!self-host/infra/ai-server-power/**/*.md'
+      - 'scripts/tests/test-ai-server-power.bats'
+      - '.github/workflows/test-ai-server-power.yml'
+  pull_request:
+    paths:
+      - 'self-host/infra/ai-server-power/**'
+      - '!self-host/infra/ai-server-power/**/*.md'
+      - 'scripts/tests/test-ai-server-power.bats'
+      - '.github/workflows/test-ai-server-power.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ai-server-power:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - run: scripts/tests/vendor/bats-core/bin/bats scripts/tests/test-ai-server-power.bats

@@ -36,6 +36,7 @@ All of them live in [`.github/workflows/`](../../.github/workflows/). Most can a
 | Test Infra Scripts | `wsl-startup.sh`, `wsl-shutdown.sh`, `wsl-backup.sh`, `pg-restore.sh` and `cloudflared-sync.sh` for infra (bats) |
 | Test Apps Scripts | The apps layer's scripts (bats) |
 | Test Health Proxy | The `health-proxy` stack, run for real as a throwaway project (bats). Skipped locally under Docker Desktop. |
+| Test AI Server Power | The [`ai-server-power`](../../self-host/infra/ai-server-power/README.md) script, with every command that touches the machine replaced by a stub (bats) |
 | Test Bootstrap Script | `scripts/bootstrap.sh` (bats) |
 | Test Tradecraft | Tradecraft's Go and frontend tests |
 

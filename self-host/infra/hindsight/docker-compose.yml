@@ -100,6 +100,15 @@ services:
       # Let the decision model rank search results too. The built-in CPU reranker takes over when it is down.
       - HINDSIGHT_API_RECALL_DECISION_MODEL_PROVIDER=${HINDSIGHT_API_DECISION_MODEL_PROVIDER:-none}
       - HINDSIGHT_API_RECALL_DECISION_MODEL_FALLBACK=true
+      # The AI server is off at night (self-host/infra/ai-server-power). Saves and page refreshes that fail
+      # meanwhile are tried again every hour for 12 hours; the defaults, 3 tries a minute apart, lose
+      # them. Keep the wait longer than that schedule's 30 idle minutes, or a job that always fails
+      # keeps the server on. Consolidation has its own retries, without a limit.
+      - HINDSIGHT_API_WORKER_MAX_RETRIES=12
+      - HINDSIGHT_API_WORKER_TASK_RETRY_BACKOFF_SECONDS=3600
+      # At startup Hindsight otherwise calls every model and waits for the answers, which can take it past
+      # its startup limit when the AI server is off. A failed check is only a warning anyway.
+      - HINDSIGHT_API_SKIP_LLM_VERIFICATION=true
       # Limits for a slow local model: Qwen4 has two slots, shared with other clients, so keep concurrency low.
       - HINDSIGHT_API_LLM_MAX_CONCURRENT=2
       - HINDSIGHT_API_RETAIN_LLM_MAX_CONCURRENT=1

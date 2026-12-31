@@ -358,7 +358,7 @@ Why the missions read this way:
 | `entity_labels` | `personal`: an `area` group (`multi-values`, `tag: true`) with the values coding, self-hosting, ai-tools, trading, finance, health, learning and life-admin. `<work-bank>`: none yet. | Lets recall filter by area, and lets a bank be split by tag later. |
 | `observations_mission` | unset | Setting it replaces the built-in consolidation rules completely. |
 | `enable_observations` / `enable_auto_consolidation` | on / on | They run on Gemma, which is fast. Pages are built from observations. |
-| `page_default_trigger` | `{"refresh_after_consolidation": false, "refresh_cron": "17 20 * * *"}`; for `<work-bank>`, `"47 20 * * *"` | Pages refresh once a day at 04:17 and 04:47 Singapore time, not after every consolidation. See below. |
+| `page_default_trigger` | `{"refresh_after_consolidation": false, "refresh_cron": "30 0 * * *"}`; for `<work-bank>`, `"47 20 * * *"` | Pages refresh once a day at 08:30 and 04:47 Singapore time, not after every consolidation. See below. |
 | `mental_model_min_refresh_interval_seconds` | `21600` (default `0`) | A burst of automatic triggers folds into one refresh every 6 hours at most. |
 | `memory_defense` | `{"enabled": true, "default_action": "allow", "rules": [{"on": "sensitive_data", "action": "redact"}]}` | 45 regexes, no LLM cost. Any secret or ID that slips past the mission is stored as `[REDACTED:type]`. |
 | `default_timezone` | `Asia/Singapore` | Memory dates are written in local time. |
