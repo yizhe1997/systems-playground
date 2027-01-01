@@ -36,6 +36,22 @@ stays_on() { run bash "$SCRIPT" check; echo "$output"; [ "$status" -eq 0 ]; [[ "
   stays_on "hindsight-decision was active"
 }
 
+# The decision model's log while something asks for its model list every 10 minutes.
+MODEL_LIST='2026-12-31T22:41:55+00:00 ubuntu sh[2719]: INFO:     192.0.2.1:50942 - "GET /v1/models HTTP/1.1" 200 OK'
+REQUEST='2026-12-31T22:35:10+00:00 ubuntu sh[2719]: INFO:     192.0.2.1:50952 - "POST /v1/systemone HTTP/1.1" 200 OK'
+
+@test "powers off when a model was only asked for its model list" {
+  stub journalctl "echo '$MODEL_LIST'; echo '$MODEL_LIST'"
+  run bash "$SCRIPT" check
+  [ "$status" -eq 0 ]
+  powered_off
+}
+
+@test "stays on when a request came before the last model list" {
+  stub journalctl "echo '$REQUEST'; echo '$MODEL_LIST'"
+  stays_on "hindsight-qwen4 was active: $REQUEST"
+}
+
 @test "stays on when a model service is stopped" {
   stub systemctl '[ "$1" != is-active ]'
   stays_on "hindsight-qwen4 isn't running"

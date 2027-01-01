@@ -34,8 +34,9 @@ in_use() {
 
   for unit in "${MODEL_UNITS[@]}"; do
     if ! systemctl is-active -q "$unit"; then echo "$unit isn't running, so its use can't be checked"; return 0; fi
-    # Both model servers write a log line for every request, and nothing while idle.
-    log=$(journalctl -q -u "$unit" --since "-${IDLE_MINUTES}min" -n 1 -o short-iso) \
+    # Both model servers log every request, and nothing while idle. Real work is always a POST. A GET only
+    # asks whether the server is up or which models it has, and something does that all night.
+    log=$(journalctl -q -u "$unit" --since "-${IDLE_MINUTES}min" -o short-iso | sed '/"GET /d' | tail -n 1) \
       || { echo "can't read the log of $unit"; return 0; }
     if [ -n "$log" ]; then echo "$unit was active: $log"; return 0; fi
   done
